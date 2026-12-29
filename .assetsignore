@@ -4,3 +4,10 @@ tools
 Σ║ñµÄÑτ╡ªAI.md
 AGENTS.md
 CLAUDE.md
+
+.git
+.github
+.wrangler
+wrangler.jsonc
+node_modules
+.gitignore
