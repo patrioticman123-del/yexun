@@ -1,0 +1,93 @@
+{
+ "id": "/yexun-app3",
+ "name": "夜巡錄",
+ "short_name": "夜巡錄",
+ "description": "台灣民間傳說即時小隊戰鬥。帶領家將、道士、青草婆，天黑以後上山巡夜。沒有網路也能玩。",
+ "lang": "zh-Hant",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#11142d",
+ "theme_color": "#1a1f42",
+ "icons": [
+  {
+   "src": "icons/app-192.png?v=17",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icons/app-512.png?v=17",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icons/app-mask-192.png?v=17",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "icons/app-mask-512.png?v=17",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ],
+ "screenshots": [
+  {
+   "src": "icons/shot-fight.jpg?v=19",
+   "sizes": "1280x720",
+   "type": "image/jpeg",
+   "label": "拖曳下指令，四人小隊即時戰鬥"
+  },
+  {
+   "src": "icons/shot-title.jpg?v=19",
+   "sizes": "1280x720",
+   "type": "image/jpeg",
+   "label": "天黑以後，山裡有人喊你的名字"
+  },
+  {
+   "src": "icons/shot-map.jpg?v=19",
+   "sizes": "1280x720",
+   "type": "image/jpeg",
+   "label": "十五個章節，從台灣山徑到末場大戲院"
+  },
+  {
+   "src": "icons/shot-team.jpg?v=19",
+   "sizes": "1280x720",
+   "type": "image/jpeg",
+   "label": "英雄、技能、天賦自由搭配"
+  },
+  {
+   "src": "icons/shot-fight.jpg?v=19",
+   "sizes": "1280x720",
+   "type": "image/jpeg",
+   "form_factor": "wide",
+   "label": "拖曳下指令，四人小隊即時戰鬥"
+  },
+  {
+   "src": "icons/shot-title.jpg?v=19",
+   "sizes": "1280x720",
+   "type": "image/jpeg",
+   "form_factor": "wide",
+   "label": "天黑以後，山裡有人喊你的名字"
+  },
+  {
+   "src": "icons/shot-map.jpg?v=19",
+   "sizes": "1280x720",
+   "type": "image/jpeg",
+   "form_factor": "wide",
+   "label": "十五個章節，從台灣山徑到末場大戲院"
+  },
+  {
+   "src": "icons/shot-team.jpg?v=19",
+   "sizes": "1280x720",
+   "type": "image/jpeg",
+   "form_factor": "wide",
+   "label": "英雄、技能、天賦自由搭配"
+  }
+ ],
+ "orientation": "any"
+}

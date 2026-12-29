@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>夜巡錄・換成最新版</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:14px;background:#0f0b20;color:#f6ead0;font:20px/1.6 sans-serif;text-align:center;padding:24px}img{width:120px;border-radius:26px}p{margin:0;color:#c9bfe0;font-size:16px}</style></head>
+<body><img src="icons/app-192.png?go.webmanifest" alt=""><b id="m">正在換成最新版…</b><p>進度和存檔會保留。</p>
+<script>
+/* 舊版卡住時用：清掉下載過的檔案再回到遊戲。只清快取，不碰存檔（localStorage）。
+   網址要帶 ?.webmanifest，舊版的離線程式才會放行到網路。 */
+(async () => {
+  try { for (const k of await caches.keys()) if (k.startsWith('yexun-')) await caches.delete(k); for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch (e) {}
+  document.getElementById('m').textContent = '好了，回到遊戲'; setTimeout(() => location.replace('./?n=' + Date.now()), 900);
+})();
+</script></body></html>

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>夜巡錄</title>
+<meta name="description" content="以台灣民間傳說為題材的手機即時戰鬥遊戲。帶領家將、道士、青草婆、紅頭法師，天黑以後上山巡夜。可以安裝到手機桌面，沒有網路也能玩。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="夜巡錄｜台灣民間傳說戰鬥遊戲">
+<meta property="og:description" content="天黑以後，山裡有人喊你的名字。不要回頭，也不要答應。">
+<meta property="og:url" content="https://yexun.pcman5566.workers.dev/">
+<meta property="og:image" content="https://yexun.pcman5566.workers.dev/icons/share.jpg?v=19">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1a1f42">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="夜巡錄">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/app-192.png?v=17">
+<link rel="apple-touch-icon" href="icons/app-180.png?v=17">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="bk"></div>
+<div id="safe"></div>
+<div id="stage">
+  <canvas id="cv"></canvas>
+  <div id="hud" hidden>
+    <div id="top"><button class="rb" data-act="pause" aria-label="暫停"><svg viewBox="0 0 24 24"><path d="M7 4h4v16H7zM13 4h4v16h-4z"/></svg></button><button class="rb" data-act="speed" id="spd" aria-label="遊戲速度">1×</button>
+      <div id="wave"></div><div id="boss" hidden><b></b><div class="bar"><u></u><i></i></div></div></div>
+    <div id="tip" hidden></div>
+    <div id="party"></div><div id="skills"></div><button id="relic" data-act="relic" aria-label="神技" hidden></button><button id="god" data-act="callgod" aria-label="請神"></button><button id="pot" data-act="pot" aria-label="符水"><img src="ui/potion.webp" alt="" draggable="false"><b>2</b></button>
+  </div>
+  <div id="scr"></div>
+  <div id="pop" hidden></div>
+  <div id="talk" hidden></div>
+  <div id="toast" role="status"></div>
+</div>
+<script src="js/data.js"></script>
+<script src="js/story.js"></script>
+<script src="js/tour.js"></script>
+<script src="js/west.js"></script>
+<script src="js/extra.js"></script>
+<script src="js/expand.js"></script>
+<script src="js/artdata.js"></script>
+<script src="js/sfxdata.js"></script>
+<script src="js/foesfx.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/musicdata.js"></script>
+<script src="js/voice.js"></script>
+<script src="js/voicedata.js"></script>
+<script src="js/ratio.js"></script>
+<script src="js/art.js"></script>
+<script src="js/battle.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/vfx.js"></script>
+<script src="js/tourfx.js"></script>
+<script src="js/westfx.js"></script>
+<script src="js/extrafx.js"></script>
+<script src="js/expandfx.js"></script>
+<script src="js/status.js"></script>
+<script src="js/guide.js"></script>
+<script src="js/lines.js"></script>
+<script src="js/opening.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/merit.js"></script>
+<script src="js/join.js"></script>
+<script src="js/back.js"></script>
+</body>
+</html>

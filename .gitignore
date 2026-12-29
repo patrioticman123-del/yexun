@@ -1,0 +1,12 @@
+# Local backups and generated source assets
+tools/bg_orig/
+tools/flow原圖/
+tools/__pycache__/
+tools/test/
+tools/宣傳片/
+tools/voice/
+tools/Θûïσá┤σ╜▒τëç/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
