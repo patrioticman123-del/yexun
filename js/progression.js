@@ -64,3 +64,29 @@ const bloodMoonSlash = VAMP_REVIVAL.d;
 VAMP_REVIVAL.name = '血月重生';
 VAMP_REVIVAL.d = r => `回復 ${25 + r * 5}% 最大血量，並使出血月斬。${bloodMoonSlash(r)}`;
 TALENTS.vamp[2][1] = ['新月', '血月重生額外回復 10% 最大血量。'];
+
+/* 兩位英雄同時上場時，整隊獲得這組搭配的能力加成。 */
+const PARTY_PAIRS = [
+  { heroes: ['jiang', 'po'], name: '護陣回春', stats: { hp: .06, arm: .02 } },
+  { heroes: ['dao', 'lie'], name: '雷符獵陣', stats: { atk: .05, crit: .02 } },
+  { heroes: ['ji', 'fa'], name: '神駕同行', stats: { atk: .05, haste: .04 } },
+  { heroes: ['xi', 'zhizha'], name: '紙偶搭台', stats: { hp: .05, atk: .05 } },
+  { heroes: ['priest', 'vamp'], name: '聖光照血月', stats: { hp: .06, heal: .06 } },
+  { heroes: ['witch', 'plague'], name: '毒霧招魂', stats: { atk: .05, cdr: .04 } },
+  { heroes: ['guan', 'suona'], name: '開臉鳴樂', stats: { arm: .03, haste: .05 } },
+  { heroes: ['tinker', 'lie'], name: '發條獵陣', stats: { haste: .06, crit: .02 } },
+];
+const activePair = (pair, party) => pair.heroes.every(id => party.includes(id));
+function applyPairBonuses(stats, pairs) {
+  if (!pairs.length) return;
+  for (const pair of pairs) {
+    for (const [stat, amount] of Object.entries(pair.stats)) {
+      if (stat === 'hp' || stat === 'atk') stats[stat] *= 1 + amount;
+      else stats[stat] += amount;
+    }
+  }
+  stats.hp = Math.round(stats.hp);
+  stats.atk = Math.round(stats.atk * 10) / 10;
+  stats.arm = Math.min(.75, stats.arm);
+  stats.cdr = Math.min(.55, stats.cdr);
+}

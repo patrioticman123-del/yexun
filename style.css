@@ -444,8 +444,22 @@ h1, h2, h3, .se { font-family: var(--serif); font-weight: 900; line-height: 1.15
 .team > .fig::-webkit-scrollbar { display: block; width: 5px; }
 .team > .fig::-webkit-scrollbar-thumb { background: #ad8349; border-radius: 4px; }
 .bar0 h2 .synergy { margin-left: 12px; vertical-align: middle; }
-.synergy-list { max-height: 335px; margin: 10px 0; }
+.synergy-list { max-height: 395px; margin: 10px 0; padding-right: 7px; scrollbar-width: thin; }
+.synergy-list::-webkit-scrollbar { display: block; width: 5px; }
+.synergy-list::-webkit-scrollbar-thumb { background: #ad8349; border-radius: 4px; }
 .synergy-row { border-bottom: 1px solid #c59869; padding: 7px 4px; }
 .synergy-row p { margin: 2px 0; }
 #tip { top: 106px; }
 #pot { right: 354px; }
+
+.pair-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 10px 0 16px; }
+.pair-card { padding: 8px 12px; border: 1px solid #c59869; border-radius: 9px; background: #f9e7bd; }
+.pair-card.on { border-color: #7e8f49; background: #f5efcd; }
+.pair-head, .pair-heroes { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pair-head small { color: #69462d; font-size: 14px; }
+.pair-card.on .pair-head small { color: #355b28; font-weight: 900; }
+.pair-heroes { justify-content: center; margin: 6px 0; }
+.pair-hero { display: grid; gap: 4px; justify-items: center; width: 110px; font-size: 16px; font-weight: 700; }
+.pair-hero .hi-pic { width: 76px; height: 76px; }
+.pair-plus { color: #895321; font-size: 22px; }
+.pair-card p { margin: 4px 0 0; color: #47371d; text-align: center; font-weight: 900; }

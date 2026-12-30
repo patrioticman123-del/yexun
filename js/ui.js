@@ -292,6 +292,12 @@ const UI = {
       <div class="tabs">${tabs.map(t => `<button class="${t[0] === curTab ? 'on' : ''}" data-act="tab" data-id="${t[0]}">${t[1]}${t[2] ? `<i>${t[2]}</i>` : ''}</button>`).join('')}</div><div class="scroll tb">${body}</div></div></div></div>`); $('.hl').scrollTop = top0; $('.fig').scrollTop = infoTop; if ($('.tb')) $('.tb').scrollTop = tb0;
   },
   synergy() {
+    const cards = PARTY_PAIRS.map(pair => {
+      const active = activePair(pair, S.party);
+      const portraits = pair.heroes.map(id => `<div class="pair-hero"><span class="hi-pic ${faceCls(id)}">${img(id)}</span><span>${HEROES[id].name}</span></div>`).join('<span class="pair-plus" aria-hidden="true">＋</span>');
+      const effects = Object.entries(pair.stats).map(([stat, amount]) => `${stat === 'heal' ? '治療' : STAT_NAME[stat]} +${Math.round(amount * 100)}%`).join('・');
+      return `<div class="pair-card ${active ? 'on' : ''}"><div class="pair-head"><b>${pair.name}</b><small>${active ? '已生效' : '尚未同隊'}</small></div><div class="pair-heroes">${portraits}</div><p>全隊 ${effects}</p></div>`;
+    }).join('');
     const rows = COMBO.map(([first, second, name]) => {
       const a = skillOwner(first), b = skillOwner(second);
       if (!a || !b) return '';
@@ -300,7 +306,7 @@ const UI = {
       return `<div class="synergy-row"><b>${name}${active ? '・已編入小隊' : ''}</b><p>${HEROES[a].name}・${skName(first)} → ${HEROES[b].name}・${skName(second)}</p>${a !== b ? `<small>共同勝場 ${Math.min(3, wins)} / 3${wins >= 3 ? '・默契加成生效' : ''}</small>` : ''}</div>`;
     }).join('');
     pop.hidden = false;
-    pop.innerHTML = `<div class="fu"><h2>組隊加成</h2><p>4 秒內依序施放兩招即可合擊，自動觸發的技能也算。搭檔同隊獲勝 3 次後，合擊增傷再加 15 個百分點。</p><div class="scroll synergy-list">${rows}</div><div class="acts"><button class="btn alt" data-act="close">返回</button></div></div>`;
+    pop.innerHTML = `<div class="fu"><h2>組隊加成</h2><div class="scroll synergy-list" tabindex="0"><h3>角色搭配</h3><p>兩人同時出戰時，整隊獲得加成。多組搭配可一起生效。</p><div class="pair-grid">${cards}</div><h3>技能合擊</h3><p>4 秒內依序施放兩招即可合擊，自動觸發的技能也算。搭檔同隊獲勝 3 次後，合擊增傷再加 15 個百分點。</p>${rows}</div><div class="acts"><button class="btn alt" data-act="close">返回</button></div></div>`;
   },
   slot(k) { const L = S.items.filter(i => GEAR[i.b].slot === k).sort(sortGear), cur = S.heroes[curHero].eq[k]; pop.hidden = false; pop.innerHTML = `<div class="fu"><h2>${k === 'w' ? '選法器' : '選護身'}</h2><div class="glist scroll" style="max-height:370px;margin:12px 0">${L.map(i => { const w = wearer(i.id); return gearHtml(i, 'wear', w ? (w === curHero ? '卸下' : HEROES[w].name + '用') : '裝備'); }).join('') || '<p>身上沒有這類法器。過關會掉落，也可以去市集買。</p>'}</div><div class="acts"><button class="btn alt" data-act="close">返回</button></div></div>`; UI.slotK = k; },
   shop(tab) {
@@ -411,7 +417,13 @@ function startStage(n, endless) {
   if (isArcFirst && chk && STORY[chk] && !S.said[chk]) return playStory(chk, () => startStage(n));
   const st = endless ? { waves: [], ch: Math.random() * clamp(Math.ceil(opened() / 3), 1, CHAPTERS.length) | 0 } : STAGES[n], order = ['jiang', 'guan', 'vamp', 'priest', 'ji', 'xi', 'suona', 'fa', 'po', 'witch', 'zhizha', 'plague', 'tinker', 'dao', 'lie'];
   const cid = capId(), clv = (S.heroes[cid] && S.heroes[cid].lv) || 1, cap = CAPTAIN[cid];
-  const party = S.party.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b)).map(id => { const s = Object.assign({}, statsOf(id)); if (cap && cap[2]) cap[2](s, clv); return { id, h: S.heroes[id], stats: s }; });
+  const pairs = PARTY_PAIRS.filter(pair => activePair(pair, S.party));
+  const party = S.party.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b)).map(id => {
+    const stats = statsOf(id);
+    if (cap?.[2]) cap[2](stats, clv);
+    applyPairBonuses(stats, pairs);
+    return { id, h: S.heroes[id], stats };
+  });
   { const L = Art.stage(endless ? -1 : n, S.party), G = endless ? [...L, ...(typeof FOES.chanchu !== 'undefined' ? ['chanchu'] : []), ...CHAPTERS.slice(0, Math.max(1, Math.ceil(opened() / 3))).flatMap((c, i) => [0, 1, 2].map(j => Art.stage(i * 3 + j, [])).flat())] : L; if (Art.miss(G).length && !Art.pass) return Art.gate(G, () => { Art.pass = 1; startStage(n, endless); Art.pass = 0; }); }
   if (endless) { if (!Merit.zy()) { UI.title(); return toast('今天守完五次了，明天再來'); } }
   show('battle', ''); paused = false; aimS = null; acc = 0;
