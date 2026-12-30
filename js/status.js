@@ -2,7 +2,7 @@
 'use strict';
 const STATUS = {
   psn: ['中毒', '#8ae04a', '每秒掉血，最多疊 5 層；中毒的妖怪補血減半。'],
-  ice: ['冰凍', '#8ad4ff', '完全不能動。被雷打到會碎冰，傷害 +50%。'],
+  ice: ['冰凍', '#8ad4ff', '完全不能動。'],
   zap: ['感電', '#ffe45a', '閃電會跳到旁邊的妖怪身上。'],
   hyp: ['催眠', '#c08aff', '站著睡著。第一下打醒牠，傷害 +60%。'],
   charm: ['附身', '#ff8ae0', '幾秒內替我們打自己人。頭目無效。'],
@@ -16,7 +16,7 @@ const STATUS = {
 const SK_ST = { thunder: ['zap'], freeze: ['ice'], edict: ['zap'], smoke: ['psn'], trap: ['psn'], horn: ['hyp'], decoy: ['charm'], leap: ['stn'], shackle: ['stn'], rage: ['leech'], step: ['mag'], taunt: ['tau'], goldlight: ['stn'], skylamp: ['bld'], holywater: ['bld'], nail: ['stn'], grip: ['tau', 'leech'], mslash: ['leech'], bmoon: ['leech'], pumpk: ['stn'], corpse: ['ice'] };
 {
   const add = (id, k, f) => { const s = HEROES[id].sk.find(q => q.id === k), d = s.d; s.d = r => d(r) + f(r); };
-  add('dao', 'thunder', () => '閃電會再跳到旁邊兩隻，各 55% 傷害。'); add('dao', 'freeze', () => '定住的妖怪會結冰，被雷打到碎冰，傷害 +50%。');
+  add('dao', 'thunder', () => '閃電會再跳到旁邊兩隻，各 55% 傷害。'); add('dao', 'freeze', () => '定住的妖怪會結冰。');
   add('po', 'smoke', () => '煙裡的妖怪每秒中毒一層。'); add('lie', 'trap', () => '倒刺有毒，附加三層中毒。');
   add('fa', 'horn', r => `號角旁邊的妖怪會被催眠 ${(1.8 + r * .25).toFixed(1)} 秒，第一下打醒傷害 +60%。`); add('xi', 'decoy', r => `木偶的線會附身最近的一隻妖怪 ${4 + r * .6 | 0} 秒，讓牠幫我們打架。`);
   add('vamp', 'grip', () => '拖過來時吸血，回復造成傷害的 60%。'); add('witch', 'corpse', () => '炸到的妖怪會被寒骨冰凍 0.8 秒。');
@@ -31,23 +31,20 @@ const auraV = (id, p) => AURA[id].v[0] + AURA[id].v[1] * p;
 for (const id in AURA) { const A = AURA[id], s = HEROES[id].sk[3], d = s.d; s.d = r => `${d(r)}${A.name}（半徑 ${A.r}）：${A.t(+(auraV(id, r) * 100).toFixed(1) + '%')}。`; }
 { const s = HEROES.jiang.sk[2], d = s.d; s.d = r => d(r) + '期間像磁鐵一樣，把附近的妖怪往自己身邊吸。'; }
 if (typeof Battle !== 'undefined') {
-  const B0 = Battle.prototype, o = { step: B0.step, hit: B0.hit, arts: B0.arts, strike: B0.strike, drawUnit: B0.drawUnit, kill: B0.kill, mend: B0.mend, cast: B0.cast, go: B0.go };
-  let bolt = 0; // 正在打出去的是不是雷
+  const B0 = Battle.prototype, o = { step: B0.step, hit: B0.hit, arts: B0.arts, strike: B0.strike, drawUnit: B0.drawUnit, kill: B0.kill, mend: B0.mend, go: B0.go };
   Object.assign(B0, {
-    cast(...a) { const r = o.cast.apply(this, a); bolt = 0; return r; },
     poison(src, u, n, v) { if (u.dead) return; const p = u.psn || (u.psn = { n: 0, t: 0, acc: 0 }); if (!p.n) this.name(u, '中毒'); p.n = Math.min(5, p.n + n); p.t = 5; p.src = src; p.v = Math.max(p.v || 0, v); },
     ice(u, d) { if (u.dead) return; this.stun(u, d); u.b.ice = u.b.stun; this.v('ice', u.x, u.y - this.high(u) * .4, this.high(u) * .55, { d: .5, g: [.3, 1.1] }); Snd.sfx('ice'); },
     hypno(u, d) { if (u.dead) return; this.stun(u, d); u.b.hyp = u.b.stun; u.hypT = this.time; this.v('vortex', 0, 0, 60, { u, dy: -this.high(u) * .7, d: .9, spin: 6, col: '#c08aff' }); },
     charm(u, d) { if (u.dead || u.boss || u.charm > 0 || this.foes().length < 2) return false; u.charm = d; u.side = 'hero'; u.tgt = u.order = null; u.b = {}; u.busy = 0; u.cast = null; u.inn = 1; this.name(u, '附身'); for (const f of this.foes()) if (f.tgt === u) f.tgt = null; this.v('vortex', 0, 0, 80, { u, dy: -this.high(u) * .5, d: 1, spin: 6, col: '#ff8ae0' }); Snd.sfx('scream'); return true; },
     uncharm(u) { u.charm = 0; u.side = 'foe'; u.tgt = u.order = null; u.life = undefined; for (const h of this.units) if (h.tgt === u) h.tgt = null; },
-    chainBolt(src, from, n, a, seen) { let p = from; for (let i = 0; i < n; i++) { const f = this.near(this.foes().filter(q => !seen.has(q) && dist(q, p) < 230), p); if (!f) return; seen.add(f); const x = p.x, y = p.y - 46; this.after(.08 + i * .09, () => { if (f.dead) return; this.add({ k: 'arc', x, y, x2: f.x, y2: f.y - 46, d: .32 }); this.v('orb', f.x, f.y - 40, 46, { d: .35, col: '#ffe45a' }); bolt = 1; this.hit(src, f, a, { quiet: 1 }); bolt = 0; }); p = f; } },
+    chainBolt(src, from, n, a, seen) { let p = from; for (let i = 0; i < n; i++) { const f = this.near(this.foes().filter(q => !seen.has(q) && dist(q, p) < 230), p); if (!f) return; seen.add(f); const x = p.x, y = p.y - 46; this.after(.08 + i * .09, () => { if (f.dead) return; this.add({ k: 'arc', x, y, x2: f.x, y2: f.y - 46, d: .32 }); this.v('orb', f.x, f.y - 40, 46, { d: .35, col: '#ffe45a' }); this.hit(src, f, a, { quiet: 1 }); }); p = f; } },
     /* 每 0.2 秒重算一次誰站在誰的光環裡；同一種效果只取最高 */
-    auras() { for (const u of this.units) u.au = null; for (const h of this.heroes) { if (h.dead) continue; const A = AURA[h.kind]; if (!A) continue; const v = auraV(h.kind, h.sk ? h.sk[3] : 0); for (const u of this.units) if (u.side === A.s && !u.dead && dist(u, h) < A.r) { const o = u.au || (u.au = {}); o[A.k] = Math.max(o[A.k] || 0, u.boss ? v * .6 : v); } } },
+    auras() { for (const u of this.units) u.au = null; for (const h of this.heroes) { if (h.dead) continue; const A = AURA[h.kind]; if (!A) continue; const v = auraV(h.kind, effectRank(h.sk?.[3])); for (const u of this.units) if (u.side === A.s && !u.dead && dist(u, h) < A.r) { const o = u.au || (u.au = {}); o[A.k] = Math.max(o[A.k] || 0, u.boss ? v * .6 : v); } } },
     hit(src, u, a, q = {}) {
       if (u && u.au) a *= (1 - (u.au.arm || 0)) * (1 + (u.au.vuln || 0)); if (src && src.au) a *= (1 + (src.au.atk || 0)) * (1 - (src.au.weak || 0));
       if (u && !u.dead && u.side === 'foe' && !q.dot) {
         if (u.b.hyp > 0 && this.time - (u.hypT || 0) > .25) { u.b.hyp = 0; u.b.stun = 0; a *= 1.6; this.name(u, '驚醒'); this.v('star', u.x, u.y - this.high(u) * .6, 60, { d: .35, col: '#c08aff' }); }
-        if (u.b.ice > 0 && bolt) { u.b.ice = 0; a *= 1.5; this.name(u, '碎冰'); this.add({ k: 'shatter', x: u.x, y: u.y, h: this.high(u), d: .6 }); this.v('ice', u.x, u.y - this.high(u) * .45, this.high(u) * .7, { d: .45, g: [.6, 1.5] }); Snd.sfx('ice'); this.shake = Math.max(this.shake, .3); }
       }
       const v = o.hit.call(this, src, u, a, q); if (v && src && src.au && src.au.leech && !src.dead && !q.dot) { src.hp = Math.min(src.max, src.hp + v * src.au.leech); } return v;
     },
@@ -65,10 +62,9 @@ if (typeof Battle !== 'undefined') {
       return r;
     },
     arts(u, i, p, r, A, R) {
-      const T = (n, k) => u.tal[n] === k, B = o.arts.call(this, u, i, p, r, A, R), id = u.d.sk[i].id, late = (t, f) => this.after(t, f); if (!['thunder', 'freeze', 'edict', 'smoke', 'trap', 'horn', 'decoy', 'leap', 'grip', 'corpse', 'step'].includes(id)) return B;
+      const B = o.arts.call(this, u, i, p, r, A, R), id = u.d.sk[i].id, late = (t, f) => this.after(t, f); if (!['thunder', 'freeze', 'smoke', 'trap', 'horn', 'decoy', 'leap', 'grip', 'corpse', 'step'].includes(id)) return B;
       if (id === 'step') for (let j = 0; j < 12; j++) late(.25 + j * .5, () => { if (u.dead) return; this.v('fring', u.x, u.y, 210, { flat: 1, d: .45, g: [1.15, .25], col: '#60ffe0', a: .7 }); for (const f of this.inR('foe', u, 270)) if (!f.boss && dist(f, u) > 74) { const k = 46 / dist(f, u); f.x += (u.x - f.x) * k; f.y += (u.y - f.y) * k; } });
-            if (id === 'thunder') { const seen = new Set(this.inR('foe', p, R)); bolt = 1; this.chainBolt(u, p, 2, A * (1.7 + r * .4) * .55, seen); }
-      if (id === 'edict') { bolt = 0; this.foes().forEach((f, j) => late(.09 + j * .07, () => { if (!f.dead && f.b.ice > 0) { bolt = 1; this.hit(u, f, A * .5, { quiet: 1 }); bolt = 0; } })); }
+      if (id === 'thunder') { const seen = new Set(this.inR('foe', p, R)); this.chainBolt(u, p, 2, A * (1.7 + r * .4) * .55, seen); }
       if (id === 'freeze') late(.02, () => { for (const f of this.inR('foe', p, R)) if (f.b.seal > 0) { f.b.ice = f.b.seal; } });
       if (id === 'smoke') for (let j = 0; j < 6; j++) late(.4 + j, () => { for (const f of this.inR('foe', p, R)) this.poison(u, f, 1, A * .1); });
       if (id === 'horn') for (const f of this.inR('foe', u, 250)) this.hypno(f, 1.8 + r * .25);

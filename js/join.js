@@ -23,7 +23,7 @@ const Join = {
   T: [0, 3.1, 5.1, 8.7], // 走來、特寫、出招、亮相的起點
   play(id, done) {
     const d = JOIN[id]; if (!d) return done && done(); if (Art.miss(Art.join(id)).length && !Art.pass) return Art.gate(Art.join(id), () => { Art.pass = 1; this.play(id, done); Art.pass = 0; }); if (!this.el) { this.el = document.createElement('div'); this.el.id = 'join'; stage.appendChild(this.el); }
-    Vo.preload(['n', id]); const lv = 9, h = { ...newHero(lv), sk: [3, 3, 3, 3, 3], tal: [0, 0, 0] }, b = new Battle({ party: [{ id, h, stats: heroStats(id, h, []) }], waves: [[], []], bg: d.bg, n: 1, W, onEvent() {} }); b.noCut = true; b.text = b.name = b.drawBar = b.drawChain = b.link = () => {}; b.wave = 0; b.waveWait = 1e9; b.sel = -1;
+    Vo.preload(['n', id]); const lv = 9, h = { ...newHero(lv), sk: [3, 3, 3, 3, 3], tal: [0, 0, 0] }, b = new Battle({ party: [{ id, h, stats: heroStats(id, h, []) }], waves: [[], []], bg: d.bg, n: 1, W, onEvent() {} }); b.noCut = true; b.text = b.name = b.drawBar = () => {}; b.wave = 0; b.waveWait = 1e9; b.sel = -1;
     const u = b.heroes[0]; u.x = W * .42; u.y = 380; u.hp = u.max = 9e5; u.spd = 0; u.next = 1e9; ['moxin', 'shui', 'she', 'moxin', 'shui'].forEach((k, i) => { const f = b.spawn(k, 0); f.x = W * .42 + 150 + (i % 3) * 62; f.y = 318 + i * 30; f.hp = f.max = u.atk * 5; f.next = f.trick = 1e9; f.spd = 0; f.inn = 1; });
     this.on = { id, d, b, u, t: 0, ph: -1, done, fired: 0, cx: W * .42 }; stage.classList.add('joining'); this.el.hidden = false; this.el.innerHTML = '<button class="full" data-act="joinnext" aria-label="下一段"></button><p></p><button class="skip" data-act="joinskip">跳過</button>'; Snd.music('story');
   },
@@ -62,7 +62,7 @@ const Join = {
   /* 三：用真正的戰鬥引擎演一段連招，鏡頭跟著拉近搖晃 */
   fight(c, j, t, dt) {
     const { b, u, d } = j; while (j.fired < d.act.length && t >= d.act[j.fired][0]) { const [, i, o] = d.act[j.fired++]; u.cool[i] = 0; u.dead = false; b.cast(u, i, o === undefined ? null : { x: j.cx + 212 + o, y: 378 }); u.next = 1e9; }
-    j.acc = (j.acc || 0) + dt; while (j.acc >= 1 / 60) { j.acc -= 1 / 60; b.step(1 / 60); u.order = null; } b.qi = 0; b.chain.n = 0; if (t < .05) { u.x = j.cx; }
+    j.acc = (j.acc || 0) + dt; while (j.acc >= 1 / 60) { j.acc -= 1 / 60; b.step(1 / 60); u.order = null; } b.qi = 0; if (t < .05) { u.x = j.cx; }
     const z = 1.42 + Math.sin(Math.min(1, t / 3.4) * Math.PI) * .22, fx = u.x + 95, tx = clamp(W / 2 - fx * z, W - W * z, 0), ty = clamp(320 - 345 * z, 600 - 600 * z, 0); j.px = j.px === undefined ? tx : j.px + (tx - j.px) * .12; c.save(); c.translate(j.px, ty); c.scale(z, z); b.draw(c, needBg(d.bg)); c.restore(); if (t < .22) { c.fillStyle = `rgba(255,250,230,${1 - t / .22})`; c.fillRect(0, 0, W, 600); }
   },
   /* 四：定格亮相 */

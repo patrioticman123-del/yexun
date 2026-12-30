@@ -35,16 +35,10 @@ Object.assign(FOES, {
   chanchu: { name: '咬錢蟾蜍', ab: '快逃！十秒內打倒會噴大量香火錢與開光法器。', hp: 145, atk: 0, arm: 0, spd: 96, rng: 30, cd: 9, size: .82, ai: 'melee', toad: true,
     lore: '三條腿的金蟾，嘴裡含著一枚古錢。偶爾會趁夜色溜過山路，遇見的人記得別讓牠跑了。' },
 });
-COMBO.push(
-  ['phoenix', 'kingship', '大出巡', '嗩吶先響，王船才開出來。', 0],
-  ['tigerplate', 'taunt', '雙將開道', '兩位將爺一起吼，整條街都安靜了。', 0],
-  ['blastnote', 'thunder', '響雷開路', '音波先推成一排，天雷再劈下去。', 0],
-  ['guardstep', 'banish', '護主反斬', '擋住了，就換我討回來。', 1],
-);
 {
   const prevHeroStats = heroStats;
   heroStats = function (id, h, items) { // eslint-disable-line no-func-assign
-    const s = prevHeroStats(id, h, items), p = h.sk[3];
+    const s = prevHeroStats(id, h, items), p = effectRank(h.sk[3]);
     if (id === 'guan') { s.hp = Math.round(s.hp * (1 + .05 * p)); s.arm = Math.min(.7, s.arm + .02 * p); }
     if (id === 'suona') { s.haste += .03 * p; }
     return s;
