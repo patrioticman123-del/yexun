@@ -2,11 +2,11 @@
 'use strict';
 
 const SKILL_LEVELS = [
-  [1, 5, 12, 21, 26, 30], [3, 8, 15, 23, 27, 30], [5, 11, 17, 25, 28, 30],
+  [1, 2, 12, 21, 26, 30], [3, 3, 15, 23, 27, 30], [5, 11, 17, 25, 28, 30],
   [1, 6, 13, 22, 27, 30], [7, 14, 19, 26, 28, 30],
 ];
 const SKILL_CLEARS = [
-  [0, 3, 12, 25, 32, 40], [0, 7, 16, 29, 36, 44], [0, 10, 19, 32, 39, 47],
+  [0, 0, 12, 25, 32, 40], [0, 0, 16, 29, 36, 44], [0, 10, 19, 32, 39, 47],
   [0, 5, 14, 27, 34, 42], [0, 14, 22, 35, 42, 50],
 ];
 const skillGate = (i, rank) => ({ lv: SKILL_LEVELS[i][rank - 1], clears: SKILL_CLEARS[i][rank - 1] });
@@ -32,7 +32,15 @@ function migrateAttributes(legacy) {
   for (const i of order.slice(0, ATTR_MAX - sumRanks(ranks))) ranks[i]++;
   return ranks;
 }
-const talentPower = (h, index, choice) => h.tal?.[index] === choice ? (h.talRanks?.[index] ?? TALENT_MAX) / TALENT_MAX : 0;
+const newTalentRanks = () => TAL_LV.map(() => [0, 0]);
+const talentPower = (h, tier, choice) => (h.talRanks?.[tier]?.[choice - 1] ?? 0) / TALENT_MAX;
+
+function migrateTalentRanks(choices, ranks) {
+  return TAL_LV.map((_, i) => {
+    const choice = choices?.[i], rank = ranks?.[i] ?? TALENT_MAX;
+    return [choice === 1 ? rank : 0, choice === 2 ? rank : 0];
+  });
+}
 const talentProc = power => power >= 1 || (power > 0 && Math.random() < power);
 const scaledCount = n => Math.floor(n) + Number(talentProc(n % 1));
 
