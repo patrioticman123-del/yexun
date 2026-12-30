@@ -48,9 +48,9 @@ Object.assign(EL, {
   Object.assign(B0, {
     aim(u, i) { return !!AIM[u.d.sk[i].id] || o.aim.call(this, u, i); },
     aimR(u, i) {
-      const id = u.d.sk[i].id, T = (n, k) => u.tal[n] === k;
+      const id = u.d.sk[i].id, T = (n, k) => talentPower(u, n, k);
       if (!AIM[id]) return o.aimR.call(this, u, i);
-      return AIM[id] * ((id === 'plaguevial' && T(0, 2)) || (id === 'timeslow' && T(1, 1)) ? 1.35 : 1);
+      return AIM[id] * (1 + .35 * (id === 'plaguevial' ? T(0, 2) : id === 'timeslow' ? T(1, 1) : 0));
     },
     hit(src, u, a, q = {}) {
       // 陳守娘：怨傘護身減傷並反彈正面傷害
@@ -59,7 +59,7 @@ Object.assign(EL, {
         if (src.x < u.x) o.hit.call(this, u, src, a * .3, { quiet: 1, dot: 1 });
       }
       // 瘟疫醫者被動：對中毒妖怪增傷
-      if (src && src.kind === 'plague' && u && u.psn && u.psn.n > 0) a *= 1 + (src.sk[3] || 0) * .05;
+      if (src && src.kind === 'plague' && u && u.psn && u.psn.n > 0) a *= 1 + effectRank(src.sk[3]) * .05;
       // 發條技師特性：場上有砲台增傷 20%
       if (src && src.kind === 'tinker' && this.units.some(x => x.kind === 'clockturret' && !x.dead)) a *= 1.2;
       return o.hit.call(this, src, u, a, q);
@@ -172,21 +172,21 @@ Object.assign(EL, {
       o.brainFoe.call(this, u, dt);
     },
     arts(u, i, p, r, A, R) {
-      const T = (n, k) => u.tal[n] === k, B = o.arts.call(this, u, i, p, r, A, R);
+      const T = (n, k) => talentPower(u, n, k), B = o.arts.call(this, u, i, p, r, A, R);
       return Object.assign(B, {
         papercrane: () => {
-          const n = T(0, 1) ? 2 : 1;
+          const n = talentProc(T(0, 1)) ? 2 : 1;
           for (let j = 0; j < n; j++) {
             const w = this.allies(true).sort((a, b) => a.hp / a.max - b.hp / b.max)[0];
             if (w && w.hp < w.max * .96) { this.mend(u, w, A * (.9 + r * .26) * u.heal); this.ring(w.x, w.y, 48, '#6aa4ff', .5); }
-            for (const f of this.inR('foe', p, R)) { this.hit(u, f, A * (1.3 + r * .28)); if (T(0, 2)) this.burn(u, f, A * .3, 4, '#ff8a34'); }
+            for (const f of this.inR('foe', p, R)) { this.hit(u, f, A * (1.3 + r * .28)); if (T(0, 2)) this.burn(u, f, A * .3 * T(0, 2), 4, '#ff8a34'); }
           }
           Snd.sfx('spell');
         },
         paperhorse: () => {
-          const n = T(1, 1) ? 2 : 1;
+          const n = talentProc(T(1, 1)) ? 2 : 1;
           for (let j = 0; j < n; j++) {
-            const m = this.summon(u, 'zhima', 11, (.6 + r * .1) * (u.paperK || 1), u.x + 60, clamp(u.y + (j ? 32 : -18), TOP, BOT), { hp: (T(1, 2) ? 7.5 : 5), atk: .75, spd: 195, cd: .95 });
+            const m = this.summon(u, 'zhima', 11, (.6 + r * .1) * (u.paperK || 1), u.x + 60, clamp(u.y + (j ? 32 : -18), TOP, BOT), { hp: (5 + 2.5 * T(1, 2)), atk: .75, spd: 195, cd: .95 });
             m.isPaper = true;
           }
           for (const f of this.inR('foe', { x: u.x + 160, y: u.y }, 150)) { this.hit(u, f, A * (1.2 + r * .26)); if (!f.boss) f.kx = 240; }
@@ -194,7 +194,7 @@ Object.assign(EL, {
         },
         paperhouse: () => {
           const sh = .16 + r * .03;
-          for (const h of this.allies(true)) { this.shieldUp(h, h.max * sh * (T(2, 1) ? 1.35 : 1)); h.b.divine = Math.max(h.b.divine || 0, 7); if (T(2, 2)) h.hot = { t: 7, v: h.max * .025, src: u }; this.ring(h.x, h.y, 64, '#ffd08a', .7); }
+          for (const h of this.allies(true)) { this.shieldUp(h, h.max * sh * (1 + .35 * T(2, 1))); h.b.divine = Math.max(h.b.divine || 0, 7); if (T(2, 2)) h.hot = { t: 7, v: h.max * .025 * T(2, 2), src: u }; this.ring(h.x, h.y, 64, '#ffd08a', .7); }
           Snd.sfx('bell');
         },
         burnpalace: () => {
@@ -205,19 +205,19 @@ Object.assign(EL, {
         },
         plaguevial: () => {
           this.boom(p.x, p.y, R * .8, '#6ae07a');
-          for (const f of this.inR('foe', p, R)) { this.hit(u, f, A * (1.1 + r * .24)); if (this.poison) this.poison(u, f, T(0, 1) ? 4 : 3, A * .18); }
+          for (const f of this.inR('foe', p, R)) { this.hit(u, f, A * (1.1 + r * .24)); if (this.poison) this.poison(u, f, 3 + Number(talentProc(T(0, 1))), A * .18); }
           Snd.sfx('ice');
         },
         herbsteam: () => {
           let stacks = 0;
-          for (const f of this.inR('foe', p, R)) if (f.psn && f.psn.n) { stacks += f.psn.n; if (!T(1, 2)) { f.psn.n = 0; f.psn.t = 0; } }
+          for (const f of this.inR('foe', p, R)) if (f.psn && f.psn.n) { stacks += f.psn.n; if (!talentProc(T(1, 2))) { f.psn.n = 0; f.psn.t = 0; } }
           const heal = A * (.18 + r * .05) * Math.max(2, stacks) * u.heal;
-          for (const h of this.allies(true)) { this.mend(u, h, heal); if (T(1, 1)) this.cleanse(h); this.ring(h.x, h.y, 58, '#8affc0', .6); }
+          for (const h of this.allies(true)) { this.mend(u, h, heal); if (talentProc(T(1, 1))) this.cleanse(h); this.ring(h.x, h.y, 58, '#8affc0', .6); }
           Snd.sfx('heal');
         },
         bloodlet: () => {
-          const mul = T(2, 1) ? 1.4 : 1;
-          for (const h of this.allies(true)) { this.cleanse(h); this.mend(u, h, h.max * (.15 + r * .03) * mul); if (T(2, 2)) this.shieldUp(h, h.max * .1); this.ring(h.x, h.y, 60, '#ff6a7a', .6); }
+          const mul = 1 + .4 * T(2, 1);
+          for (const h of this.allies(true)) { this.cleanse(h); this.mend(u, h, h.max * (.15 + r * .03) * mul); if (T(2, 2)) this.shieldUp(h, h.max * .1 * T(2, 2)); this.ring(h.x, h.y, 60, '#ff6a7a', .6); }
           Snd.sfx('heal');
         },
         blackmist: () => {
@@ -232,19 +232,19 @@ Object.assign(EL, {
         turret: () => {
           const old = this.allies().filter(x => x.kind === 'clockturret');
           if (old.length >= 2) old[0].dead = old[0].gone = true;
-          const m = this.summon(u, 'clockturret', T(0, 2) ? 20 : 14, (.55 + r * .1) * (u.turretK || 1) * (T(0, 1) ? 1.4 : 1), u.x + 56, u.y, { hp: 6, atk: .85, spd: 0, cd: .75 });
+          const m = this.summon(u, 'clockturret', 14 + 6 * T(0, 2), (.55 + r * .1) * (u.turretK || 1) * (1 + .4 * T(0, 1)), u.x + 56, u.y, { hp: 6, atk: .85, spd: 0, cd: .75 });
           m.rng = 290; m.color = '#d9a84a'; Snd.sfx('slam');
         },
         timeslow: () => {
-          this.zone({ x: p.x, y: p.y, r: R, side: 'hero', dur: 5, every: .5, col: '#6ad0ff', tick: () => { for (const f of this.inR('foe', p, R)) { f.b.slow = 1.2; if (T(1, 2)) this.hit(u, f, A * .35, { quiet: 1, dot: 1 }); } } });
+          this.zone({ x: p.x, y: p.y, r: R, side: 'hero', dur: 5, every: .5, col: '#6ad0ff', tick: () => { for (const f of this.inR('foe', p, R)) { f.b.slow = 1.2; if (T(1, 2)) this.hit(u, f, A * .35 * T(1, 2), { quiet: 1, dot: 1 }); } } });
           this.ring(p.x, p.y, R, '#6ad0ff', .8); Snd.sfx('bell');
         },
         springpad: () => {
           const w = this.allies(true).sort((a, b) => a.hp / a.max - b.hp / b.max)[0] || u;
           w.x = clamp(w.x - 160, 40, this.W - 40); w.order = null;
           this.shieldUp(w, w.max * (.2 + r * .04));
-          if (T(2, 2)) u.cool[2] *= .7;
-          for (const f of this.inR('foe', w, 150)) { if (!f.boss) f.kx = 280; if (T(2, 1)) this.stun(f, 1); }
+          u.cool[2] *= 1 - .3 * T(2, 2);
+          for (const f of this.inR('foe', w, 150)) { if (!f.boss) f.kx = 280; if (T(2, 1)) this.stun(f, T(2, 1)); }
           this.ring(w.x, w.y, 90, '#ffd23a', .6); Snd.sfx('skill');
         },
         timestop: () => {

@@ -1,4 +1,4 @@
-/* 夜巡錄 — 耐玩的部分：每日擲筊與功課、功德簿、合擊圖鑑、守夜求籤、合爐、香火箱。改獎勵與條件都在這個檔案。 */
+/* 夜巡錄 — 耐玩的部分：每日擲筊與功課、功德簿、守夜求籤、合爐、香火箱。改獎勵與條件都在這個檔案。 */
 'use strict';
 const sum = a => a.reduce((x, y) => x + (y || 0), 0), cleared = () => S.stars.filter(Boolean).length, CNT = k => S.cnt[k] || 0;
 const gearLv = () => tierNow();
@@ -7,14 +7,14 @@ const ACH = [
   ['a1', '踏出第一步', '通過第一章', cleared, 3, 150], ['a2', '走到半路', '通過前四章', cleared, 12, 400], ['a3', '天亮了', '通過前七章', cleared, 21, 1000], ['a4', '散場了', '通過全部十五章', cleared, 45, 3000],
   ['s1', '抬頭有星', '集到 30 顆星', () => sum(S.stars), 30, 500], ['s2', '滿天星斗', '集滿 63 顆星', () => sum(S.stars), 63, 1500], ['s3', '星河', '集滿 135 顆星', () => sum(S.stars), 135, 3000],
   ['k1', '收妖學徒', '打倒 100 隻妖怪', () => CNT('kill'), 100, 150], ['k2', '收妖師傅', '打倒 500 隻妖怪', () => CNT('kill'), 500, 400], ['k3', '百鬼剋星', '打倒 2000 隻妖怪', () => CNT('kill'), 2000, 1000],
-  ['b1', '擒賊擒王', '打倒 10 個頭目', () => CNT('boss'), 10, 300], ['c1', '默契初成', '發現 3 種合擊', () => Object.keys(S.combo).length, 3, 200], ['c2', '心有靈犀', '發現全部合擊', () => Object.keys(S.combo).length, COMBO.length, 1000],
-  ['n1', '一氣呵成', '打出 6 連攜', () => CNT('chain'), 6, 300], ['g1', '香火不斷', '請神 20 次', () => CNT('god'), 20, 300],
+  ['b1', '擒賊擒王', '打倒 10 個頭目', () => CNT('boss'), 10, 300],
+  ['g1', '香火不斷', '請神 20 次', () => CNT('god'), 20, 300],
   ['e1', '守夜人', '中元守夜撐過 10 波', () => S.best, 10, 400], ['e2', '通宵達旦', '中元守夜撐過 20 波', () => S.best, 20, 1000],
   ['h1', '不怕厲鬼', '厲鬼難度通過 3 關', () => S.hard.filter(Boolean).length, 3, 500], ['h2', '厲鬼也怕你', '厲鬼難度全部通過', () => S.hard.filter(Boolean).length, 45, 3000],
   ['t1', '說書人', '聽完全部夜話', () => Object.keys(S.tale).length, HERO_IDS.length * 3, 600], ['m1', '合爐師傅', '合爐 5 次', () => CNT('merge'), 5, 300], ['f1', '見多識廣', '遇過所有妖怪', () => Object.keys(FOES).filter(k => S.seen[k]).length, Object.keys(FOES).length, 500],
 ];
 /* 今日功課：每天從這裡抽三項 */
-const JOBS = [['kill', '打倒 40 隻妖怪', 40], ['win', '通過任何兩關', 2], ['cast', '放 40 次技能', 40], ['combo', '打出 3 次合擊', 3], ['god', '請神 2 次', 2], ['clean', '一場無人倒下的勝利', 1], ['wave', '守夜累積 6 波', 6]];
+const JOBS = [['kill', '打倒 40 隻妖怪', 40], ['win', '通過任何兩關', 2], ['cast', '放 40 次技能', 40], ['boss', '打倒 2 個頭目', 2], ['god', '請神 2 次', 2], ['clean', '一場無人倒下的勝利', 1], ['wave', '守夜累積 6 波', 6]];
 /* 守夜求籤：每兩波三選一。f 是抽到後的效果 */
 const each = (b, f) => b.heroes.forEach(f);
 const LOTS = [
@@ -47,8 +47,7 @@ const Merit = {
   zy() { return Math.max(0, 5 - (this.day().z || 0)); }, // 中元守夜今天剩幾次
   bump(k, n = 1) { S.cnt[k] = CNT(k) + n; const d = this.day(); d.p[k] = (d.p[k] || 0) + n; },
   on(n, d) { // 戰鬥事件
-    if (n === 'kill') { this.bump('kill'); if (d.boss) this.bump('boss'); } if (n === 'god') this.bump('god'); if (n === 'cast') { this.bump('cast'); S.cnt.chain = Math.max(CNT('chain'), B.chain.n); }
-    if (n === 'combo') { this.bump('combo'); if (!S.combo[d]) { S.combo[d] = 1; save(); toast('發現新的合擊：' + COMBO[d][2]); } }
+    if (n === 'kill') { this.bump('kill'); if (d.boss) this.bump('boss'); } if (n === 'god') this.bump('god'); if (n === 'cast') this.bump('cast');
     if (n === 'lots') this.lots();
   },
   done(win, endless, wv, falls) { if (endless) this.bump('wave', wv); if (win) { this.bump('win'); if (!falls) this.bump('clean'); } },
@@ -74,10 +73,9 @@ Object.assign(UI, {
       day: () => `<div class="dly"><section class="fu bei"><h3>廟前擲筊</h3><div class="jb ${UI.toss ? 'go' : ''} q${L === undefined ? 2 : L}">${beiSvg(1)}${beiSvg(2)}</div><p class="bsay">${L === undefined ? '每天可以擲三次，聖筊愈多，香火錢愈多。' : `<b>${BN[L]}</b>${BS[L]}`}</p><p class="bcnt">${[0, 1, 2].map(i => `<i class="b${d.b[i] === undefined ? 'n' : d.b[i]}">${d.b[i] === undefined ? '　' : BN[d.b[i]][0]}</i>`).join('')}</p><button class="btn" data-act="toss" ${left ? '' : 'disabled'}>${left ? `擲筊（剩 ${left} 次）` : `今天擲完了，${sh} 個聖筊`}</button></section>
         <section class="fu"><h3>今日功課</h3>${J.map(j => `<div class="job ${j.got ? 'got' : ''}"><span><b>${j.s}</b><span class="xp"><i style="width:${j.p / j.g * 100}%"></i></span></span><small>${j.p} / ${j.g}</small><button class="btn sm ${j.ok ? '' : 'alt'}" data-act="job" data-i="${j.q}" ${j.ok && !j.got ? '' : 'disabled'}>${j.got ? '已領' : `${Merit.pay()} 香火錢`}</button></div>`).join('')}<div class="job all ${d.all ? 'got' : ''}"><span><b>三項都完成</b>送一件開光以上的法器</span><button class="btn sm" data-act="joball" ${allj && !d.all ? '' : 'disabled'}>${d.all ? '已領' : '領法器'}</button></div><div class="job"><span><b>每日懸賞・${FOES[Merit.bounty().boss].name}</b><small>${Merit.bounty().affix.name}・贏了送 +300 香火錢與法器</small></span><button class="btn sm" data-act="bounty" ${Merit.bounty().done ? 'disabled' : ''}>${Merit.bounty().done ? '已完成' : '去討伐'}</button></div><p class="hint">隔天換新的三項。沒做完也不會扣東西。</p></section></div>`,
       ach: () => `<div class="achs">${ACH.map(a => { const v = Math.min(a[4], a[3]()), ok = v >= a[4], g = S.ach[a[0]]; return `<div class="fu ach ${g ? 'got' : ''}"><h3>${a[1]}</h3><p>${a[2]}</p><div class="xp"><i style="width:${v / a[4] * 100}%"></i></div><div class="r"><small>${v} / ${a[4]}</small><button class="btn sm ${ok ? '' : 'alt'}" data-act="ach" data-id="${a[0]}" ${ok && !g ? '' : 'disabled'}>${g ? '已領' : `${a[5]} 香火錢`}</button></div></div>`; }).join('')}</div>`,
-      combo: () => `<p class="lead">四秒內由不同英雄接著放出這兩招，就會打出合擊：接招的人傷害與治療 +50%，還會多得香火值。招式按鈕發金光時，按下去就是合擊。</p><div class="cbs">${COMBO.map((k, i) => { const ok = S.combo[i], N = id => { for (const h of HERO_IDS) { const s = HEROES[h].sk.find(x => x.id === id); if (s) return [HEROES[h].name, s.name]; } }, a = N(k[0]), b = N(k[1]); return `<div class="fu cb ${ok ? '' : 'no'}"><div class="pr">${ico(k[0], 'lg')}<em>→</em>${ok ? ico(k[1], 'lg') : '<span class="ic lg em"><b>？</b></span>'}</div><h3>${ok ? k[2] : '尚未發現'}</h3><p>${ok ? `${a[0]}「${a[1]}」接${b[0]}「${b[1]}」` : `${a[0]}「${a[1]}」之後，接誰的招？`}</p><small>${k[3]}</small></div>`; }).join('')}</div>`,
     }[t]();
     const n1 = d.b.length < 3 || J.some(j => j.ok && !j.got) || (allj && !d.all), n2 = ACH.some(a => !S.ach[a[0]] && a[3]() >= a[4]);
-    const top0 = $('.mrt') && t === UI.mt0 ? $('.mrt').scrollTop : 0; UI.mt0 = t; show('merit', `<div class="page mk">${head('功德')}<div class="body scroll mrt"><div class="tabs">${[['day', '今日', n1], ['ach', '功德簿', n2], ['combo', `合擊 ${Object.keys(S.combo).length} / ${COMBO.length}`]].map(x => `<button class="${t === x[0] ? 'on' : ''}" data-act="mtab" data-id="${x[0]}">${x[1]}${x[2] ? '<i>！</i>' : ''}</button>`).join('')}<button data-act="slotm">香火拉霸</button></div>${body}</div></div>`); $('.mrt').scrollTop = top0;
+    const top0 = $('.mrt') && t === UI.mt0 ? $('.mrt').scrollTop : 0; UI.mt0 = t; show('merit', `<div class="page mk">${head('功德')}<div class="body scroll mrt"><div class="tabs">${[['day', '今日', n1], ['ach', '功德簿', n2]].map(x => `<button class="${t === x[0] ? 'on' : ''}" data-act="mtab" data-id="${x[0]}">${x[1]}${x[2] ? '<i>！</i>' : ''}</button>`).join('')}<button data-act="slotm">香火拉霸</button></div>${body}</div></div>`); $('.mrt').scrollTop = top0;
   },
   forge() { const L = forgeList(); return L.length ? L.map((g, i) => `<button class="card r${g.out.r}" data-act="forge" data-i="${i}">${ico('i_' + g.out.b, 'lg r' + g.out.r)}<b>${GEAR[g.out.b].name}</b><small>${RAR[g.out.r].name}・${g.out.lv} 階</small><p>${gearTxt(g.out)}</p><em>點擊預覽合成</em></button>`).join('') : '<p class="emp">三件同名、同品的法器，可以合成一件更好的。三件凡品換一件開光，三件開光換一件鎮殿。裝備中的不會被用掉。</p>'; },
   forgePreview(idx) {

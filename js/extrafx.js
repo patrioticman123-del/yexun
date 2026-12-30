@@ -6,7 +6,7 @@ Object.assign(EL, { trident: '#ff5a3a', tigerplate: '#ffd060', guardstep: '#ff7a
   const AIM = { trident: 110, blastnote: 120, requiem: 130 };
   Object.assign(B0, {
     aim(u, i) { return !!AIM[u.d.sk[i].id] || o.aim.call(this, u, i); },
-    aimR(u, i) { const id = u.d.sk[i].id, T = (n, k) => u.tal[n] === k; if (!AIM[id]) return o.aimR.call(this, u, i); return AIM[id] * ((id === 'blastnote' && T(0, 1)) || (id === 'requiem' && T(2, 1)) ? 1.35 : 1); },
+    aimR(u, i) { const id = u.d.sk[i].id, T = (n, k) => talentPower(u, n, k); if (!AIM[id]) return o.aimR.call(this, u, i); return AIM[id] * (1 + .35 * (id === 'blastnote' ? T(0, 1) : id === 'requiem' ? T(2, 1) : 0)); },
     hit(src, u, a, q = {}) {
       const v = o.hit.call(this, src, u, a, q);
       if (!v || !u || u.dead) return v;
@@ -21,7 +21,7 @@ Object.assign(EL, { trident: '#ff5a3a', tigerplate: '#ffd060', guardstep: '#ff7a
       }
       // 虎牌護身：反彈傷害
       if (u.kind === 'guan' && u.b && u.b.reflect > 0 && src && src.side === 'foe' && !src.dead && !q.dot) {
-        o.hit.call(this, u, src, v * (u.tal[1] === 2 ? .65 : .4), { quiet: 1, dot: 1 });
+        o.hit.call(this, u, src, v * (.4 + .25 * talentPower(u, 1, 2)), { quiet: 1, dot: 1 });
       }
       return v;
     },
@@ -30,28 +30,28 @@ Object.assign(EL, { trident: '#ff5a3a', tigerplate: '#ffd060', guardstep: '#ff7a
       if ((id === 'banish' || id === 'trident' || id === 'blastnote') && !this.foes().length) return false;
       const r = o.cast.call(this, u, i, p, automatic);
       if (r && u.kind === 'suona') {
-        const cut = 0.8 + (u.sk[3] || 0) * .2;
+        const cut = 0.8 + effectRank(u.sk[3]) * .2;
         for (const h of this.allies(true)) if (h !== u && h.cool) for (let j = 0; j < 5; j++) h.cool[j] = Math.max(0, h.cool[j] - cut);
       }
-      if (r && id === 'guardstep' && u.tal[2] === 1) u.cool[i] *= .7;
+      if (r && id === 'guardstep') u.cool[i] *= 1 - .3 * talentPower(u, 2, 1);
       return r;
     },
     arts(u, i, p, r, A, R) {
-      const T = (n, k) => u.tal[n] === k, B = o.arts.call(this, u, i, p, r, A, R);
+      const T = (n, k) => talentPower(u, n, k), B = o.arts.call(this, u, i, p, r, A, R);
       return Object.assign(B, {
         trident: () => {
-          const a = Math.atan2((p.y - u.y) * FLAT, p.x - u.x), len = T(0, 1) ? 260 : 200;
+          const a = Math.atan2((p.y - u.y) * FLAT, p.x - u.x), len = 200 + 60 * T(0, 1);
           const z = { shape: 'line', x: u.x, y: u.y, a, len, w: 96 };
           this.add({ k: 'streak', x: u.x, y: u.y - 42, x2: u.x + Math.cos(a) * len, y2: u.y + Math.sin(a) * len / FLAT - 42, d: .32, col: '#ff5a3a' });
           this.shake = Math.max(this.shake, .3); Snd.sfx('slam');
           for (const f of this.foes()) if (this.inZone(z, f)) {
-            this.hit(u, f, A * (1.6 + r * .35) * (T(0, 1) ? 1.3 : 1));
+            this.hit(u, f, A * (1.6 + r * .35) * (1 + .3 * T(0, 1)));
             if (!f.boss) f.kx = Math.cos(a) * 240;
-            if (T(0, 2)) this.stun(f, 1);
+            if (T(0, 2)) this.stun(f, T(0, 2));
           }
         },
         tigerplate: () => {
-          const sh = u.max * (.18 + r * .04) * (T(1, 1) ? 1.4 : 1);
+          const sh = u.max * (.18 + r * .04) * (1 + .4 * T(1, 1));
           this.shieldUp(u, sh); u.b.reflect = 6; u.b.guard = Math.max(u.b.guard || 0, 6);
           this.ring(u.x, u.y, 120, '#ffd060', .6); Snd.sfx('gong');
           for (const f of this.inR('foe', u, 160)) { f.b.taunt = 3; f.tauntBy = u; f.tgt = u; }
@@ -61,7 +61,7 @@ Object.assign(EL, { trident: '#ff5a3a', tigerplate: '#ffd060', guardstep: '#ff7a
           if (w !== u) { u.x = clamp(w.x + 36, 30, this.W - 30); u.y = w.y; u.order = null; }
           const sh = u.max * (.14 + r * .03);
           this.shieldUp(u, sh); this.shieldUp(w, sh); u.b.guard = Math.max(u.b.guard || 0, 5); w.b.divine = Math.max(w.b.divine || 0, 5);
-          if (T(2, 2)) for (const h of this.allies(true)) this.shieldUp(h, h.max * .1);
+          if (T(2, 2)) for (const h of this.allies(true)) this.shieldUp(h, h.max * .1 * T(2, 2));
           this.ring(w.x, w.y, 110, '#ff8a4a', .6); Snd.sfx('skill');
         },
         banish: () => {
@@ -72,29 +72,29 @@ Object.assign(EL, { trident: '#ff5a3a', tigerplate: '#ffd060', guardstep: '#ff7a
           for (const g of this.inR('foe', q, 130)) if (g !== f) this.hit(u, g, A * 1.4, { quiet: 1 });
         },
         blastnote: () => {
-          const a = Math.atan2((p.y - u.y) * FLAT, p.x - u.x), len = T(0, 1) ? 480 : 360;
-          const z = { shape: 'line', x: u.x, y: u.y, a, len, w: T(0, 1) ? 130 : 96 };
+          const a = Math.atan2((p.y - u.y) * FLAT, p.x - u.x), len = 360 + 120 * T(0, 1);
+          const z = { shape: 'line', x: u.x, y: u.y, a, len, w: 96 + 34 * T(0, 1) };
           for (let j = 0; j < 3; j++) this.after(j * .08, () => this.add({ k: 'shout', x: u.x, y: u.y - 54, face: Math.cos(a) >= 0 ? 1 : -1, r: 90 + j * 70, col: '#ffc23a', d: .4 }));
           Snd.sfx('horn');
           for (const f of this.foes()) if (this.inZone(z, f)) {
             this.hit(u, f, A * (1.3 + r * .28)); f.b.slow = Math.max(f.b.slow || 0, 3);
             if (!f.boss) f.kx = Math.cos(a) * 280;
-            if (T(0, 2)) this.stun(f, .9);
+            if (T(0, 2)) this.stun(f, .9 * T(0, 2));
           }
         },
         festtune: () => {
-          const d = T(1, 1) ? 11 : 8;
+          const d = 8 + 3 * T(1, 1);
           Snd.sfx('horn');
           for (const h of this.allies(true)) {
             h.b.drum = Math.max(h.b.drum || 0, d); h.b.wheel = Math.max(h.b.wheel || 0, d);
-            if (T(1, 2)) { h.b.horn = Math.max(h.b.horn || 0, d); h.b.hornV = Math.max(h.b.hornV || 0, .15); }
+            if (T(1, 2)) { h.b.horn = Math.max(h.b.horn || 0, d); h.b.hornV = Math.max(h.b.hornV || 0, .15 * T(1, 2)); }
             this.ring(h.x, h.y, 66, '#ff9a4a', .6);
           }
         },
         requiem: () => {
           Snd.sfx('bell'); this.ring(p.x, p.y, R, '#8ad4ff', .8);
           for (const f of this.inR('foe', p, R)) { this.hypno ? this.hypno(f, 1.8 + r * .3) : this.stun(f, 1.8 + r * .3); f.b.slow = 3; }
-          if (T(2, 2)) for (const h of this.allies(true)) this.mend(u, h, h.max * .1);
+          if (T(2, 2)) for (const h of this.allies(true)) this.mend(u, h, h.max * .1 * T(2, 2));
         },
         phoenix: () => {
           this.flash = .35; this.shake = .45; Snd.sfx('gong'); Snd.sfx('horn');

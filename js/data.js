@@ -71,12 +71,6 @@ const TRAIT = {
   fa: ['收兵', '場上每倒下四隻妖怪，就收編一名五營兵助陣 9 秒。'],
   xi: ['虛實三式', '每第四下會瞬移到背後，打出三倍傷害的破綻一擊。'],
 };
-/* 合擊：四秒內由不同英雄接續放出這兩招。接招的人幾秒內傷害與治療 +50%，並多得香火值 */
-const COMBO = [
-  ['rope', 'thunder', '天羅地雷', '先用繩子拉成一團，再請雷下來。'], ['freeze', 'leap', '定身斬', '定住了，才好從天上砍下去。'], ['taunt', 'cannon', '炮炸金身', '都來打他的時候，炮就點著了。', 1],
-  ['horn', 'volley', '號令齊射', '號角一響，箭就出去。'], ['feast', 'rage', '酒足飯飽', '吃飽了才有力氣起駕。'], ['decoy', 'trap', '請君入甕', '假的在前面，坑在旁邊。'], ['camp', 'step', '陣頭出巡', '兵馬開道，腳踏七星。'],
-  ['dash', 'spin', '雙劍合璧', '一把劍穿過去，一把劍轉起來。'], ['smoke', 'firewalk', '艾火燎原', '艾草最會燒了。'], ['skylamp', 'sunshot', '日月同輝', '燈升上去，箭也射上去。'], ['shackle', 'storm', '枷鎖武林', '鎖住了，隨便你打。'], ['goldlight', 'edict', '金光雷動', '全場最亮的兩招，接在一起。'],
-];
 /* 請神：香火值滿了可以請一次。after = 通過第幾關開放 */
 const GODS = {
   huye: { name: '虎爺', cry: '虎爺下壇，咬錢來！', col: '#ffb52a', after: 0, d: '金虎成群奔過，全場妖怪受重傷並暈眩，這場香火錢 +20%。' },
@@ -84,8 +78,8 @@ const GODS = {
   mazu: { name: '媽祖', cry: '海不揚波，慈航護佑。', col: '#6ad0ff', after: 6, d: '大浪推開妖怪，全隊回復 35% 血量、解除異常並獲得護盾。' },
   zhongkui: { name: '鍾馗', cry: '斬盡世間不平鬼！', col: '#ff4a3a', after: 12, d: '巨劍從天而降，重創最強的妖怪；血量低於四成的小妖直接退散。' },
 };
-/* 天賦：4、8、12 級各選一個 */
-const TAL_LV = [5, 10, 15, 20, 25, 30];
+/* 每五級開放一層天賦，每層可投五點。 */
+const TAL_LV = [1, 6, 11, 16, 21, 26];
 const TALENTS = {
   jiang: [[['鐵面', '被「開路喝」嘲諷的妖怪攻擊 -25%。'], ['先鋒', '「開路喝」的護盾 +60%。']], [['連環枷', '「魚枷鎖」範圍 +40%。'], ['重枷', '「魚枷鎖」傷害加倍。']], [['震地', '「步罡踏斗」會讓妖怪減速，傷害 +30%。'], ['不倒金身', '每場一次，倒下前保住性命並回復 30% 血量。']]],
   po: [[['甘草回甘', '「青草茶」額外讓全隊持續回血 6 秒。'], ['濃茶', '「青草茶」回復量 +35%。']], [['驅邪艾', '「艾草煙」會灼傷煙裡的妖怪。'], ['大艾灸', '「艾草煙」範圍與時間 +35%。']], [['藥到回春', '「還陽湯」冷卻 -40%。'], ['護心湯', '普通治療會附加少量護盾。']]],
@@ -96,7 +90,12 @@ const TALENTS = {
   xi: [[['殘影', '「飛劍絕招」後，接下來 4 秒必定爆擊。'], ['斷魂', '「飛劍絕招」對殘血妖怪傷害 +60%。']], [['爆竹偶', '「替身木偶」消失時會爆炸。'], ['鐵骨偶', '「替身木偶」血量加倍。']], [['千手', '「轟動武林」多出招 5 次。'], ['閃身', '「轟動武林」期間不會受傷。']]],
 };
 /* 修行：每升一級 1 點，自由分配 */
-const ATTR = [['根骨', '血量 +4%', { hp: .04 }], ['勁力', '攻擊 +3%', { atk: .03 }], ['靈巧', '攻速 +2%、爆擊 +1%', { haste: .02, crit: .01 }]];
+const ATTR_MAX = 30;
+const ATTR = [
+  ['根骨', '滿階血量 +40%', { hp: .40 }],
+  ['勁力', '滿階攻擊 +30%', { atk: .30 }],
+  ['靈巧', '滿階攻速 +20%、爆擊 +10%', { haste: .20, crit: .10 }],
+];
 const HERO_IDS = Object.keys(HEROES);
 const START_HEROES = ['jiang', 'po', 'dao', 'lie'];
 
@@ -224,13 +223,17 @@ function gearStats(it) {
   }
   return o;
 }
-const gearPrice = it => GEAR[it.b].divine ? 8800 : Math.round(70 * (1 + .55 * (it.lv - 1)) * [1, 2.1, 4.6, 12.5][it.r]);
+const DIVINE_WEAPON_PRICE = 55000;
+const DIVINE_ARMOR_PRICE = 8800;
+const gearPrice = it => GEAR[it.b].divine ? (GEAR[it.b].slot === 'w' ? DIVINE_WEAPON_PRICE : DIVINE_ARMOR_PRICE) : Math.round(70 * (1 + .55 * (it.lv - 1)) * [1, 2.1, 4.6, 12.5][it.r]);
+
+const gearSellPrice = it => Math.floor((GEAR[it.b].divine ? DIVINE_ARMOR_PRICE : gearPrice(it)) * .4);
 
 /* 算出一名英雄帶上戰場的數值 */
 function heroStats(id, h, items) {
-  const d = HEROES[id], g = (1 + .099 * (h.lv - 1)) * (1 + (d.recruitBonus || 0)), p = h.sk[3];
+  const d = HEROES[id], g = (1 + .099 * (h.lv - 1)) * (1 + (d.recruitBonus || 0)), p = effectRank(h.sk[3]);
   const s = { hp: d.hp * g, atk: d.atk * g, arm: d.arm, spd: d.spd, rng: d.rng, cd: d.cd, crit: .05, cdr: 0, regen: 0, haste: 0, leech: 0, heal: 1 };
-  (h.at || []).forEach((n, i) => { const e = ATTR[i][2]; if (e.hp) s.hp *= 1 + e.hp * n; if (e.atk) s.atk *= 1 + e.atk * n; if (e.haste) { s.haste += e.haste * n; s.crit += e.crit * n; } });
+  (h.at || []).forEach((rank, i) => { const n = rank / ATTR_MAX; const e = ATTR[i][2]; if (e.hp) s.hp *= 1 + e.hp * n; if (e.atk) s.atk *= 1 + e.atk * n; if (e.haste) { s.haste += e.haste * n; s.crit += e.crit * n; } });
   const relics = [];
   for (const slot of ['w', 'a']) {
     const it = items.find(i => i.id === h.eq[slot]);
@@ -244,9 +247,11 @@ function heroStats(id, h, items) {
   if (id === 'ji') { s.atk *= 1 + .05 * p; s.leech += .02 * p; }
   if (id === 'fa') { s.cdr += .03 * p; s.hp *= 1 + .04 * p; }
   if (id === 'xi') { s.crit += .04 * p; s.spd *= 1 + .03 * p; }
-  if (h.tal?.[3] === 1) s.hp *= 1.08;
-  if (h.tal?.[3] === 2) s.atk *= 1.06;
-  if (h.tal?.[5] === 2) { s.haste += .08; s.arm += .03; }
+  s.hp *= 1 + .08 * talentPower(h, 3, 1);
+  s.atk *= 1 + .06 * talentPower(h, 3, 2);
+  const agility = talentPower(h, 5, 2);
+  s.haste += .08 * agility;
+  s.arm += .03 * agility;
   s.arm = Math.min(s.arm, .7); s.cdr = Math.min(s.cdr, .45);
   const st = heroSet(h, items); if (st) s.set = st.k;
   s.hp = Math.round(s.hp); s.atk = Math.round(s.atk * 10) / 10;

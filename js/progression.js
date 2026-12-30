@@ -2,21 +2,36 @@
 'use strict';
 
 const SKILL_LEVELS = [
-  [1, 5, 12, 21, 30], [3, 8, 15, 23, 30], [5, 11, 17, 25, 30],
-  [1, 6, 13, 22, 30], [7, 14, 19, 26, 30],
+  [1, 5, 12, 21, 26, 30], [3, 8, 15, 23, 27, 30], [5, 11, 17, 25, 28, 30],
+  [1, 6, 13, 22, 27, 30], [7, 14, 19, 26, 28, 30],
 ];
 const SKILL_CLEARS = [
-  [0, 3, 12, 25, 40], [0, 7, 16, 29, 44], [0, 10, 19, 32, 47],
-  [0, 5, 14, 27, 42], [0, 14, 22, 35, 50],
+  [0, 3, 12, 25, 32, 40], [0, 7, 16, 29, 36, 44], [0, 10, 19, 32, 39, 47],
+  [0, 5, 14, 27, 34, 42], [0, 14, 22, 35, 42, 50],
 ];
 const skillGate = (i, rank) => ({ lv: SKILL_LEVELS[i][rank - 1], clears: SKILL_CLEARS[i][rank - 1] });
 const startingSkills = lv => SKILL_LEVELS.map(([first], i) => i !== 3 && lv >= first ? 1 : 0);
-const skillPoints = lv => [3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 30].filter(n => n <= lv).length;
-const attributePoints = lv => Math.floor(lv / 3);
-const MASTERY_CLEARS = [50, 58, 66, 74];
-const masteryPoints = (lv, clears) => lv === MAX_LV ? MASTERY_CLEARS.filter(n => clears >= n).length : 0;
-
-const bondKey = (a, b) => [a, b].sort().join('_');
+const SKILL_EFFECT_RANK = [0, 1, 2, 3, 4, 4.5, 5];
+const SKILL_MAX = SKILL_EFFECT_RANK.length - 1;
+const effectRank = rank => SKILL_EFFECT_RANK[rank] ?? 0;
+const pointsAtLevel = lv => lv;
+const TALENT_MAX = 5;
+const sumRanks = ranks => ranks.reduce((total, n) => total + n, 0);
+const allocatedSkills = h => {
+  const base = startingSkills(h.lv);
+  return h.sk.reduce((total, rank, i) => total + Math.max(0, rank - base[i]), 0);
+};
+function migrateAttributes(legacy) {
+  const total = sumRanks(legacy);
+  if (total * 3 <= ATTR_MAX) return legacy.map(n => n * 3);
+  const scaled = legacy.map(n => n * ATTR_MAX / total), ranks = scaled.map(Math.floor);
+  const order = ranks.map((_, i) => i).sort((a, b) => (scaled[b] - ranks[b]) - (scaled[a] - ranks[a]));
+  for (const i of order.slice(0, ATTR_MAX - sumRanks(ranks))) ranks[i]++;
+  return ranks;
+}
+const talentPower = (h, index, choice) => h.tal?.[index] === choice ? (h.talRanks?.[index] ?? TALENT_MAX) / TALENT_MAX : 0;
+const talentProc = power => power >= 1 || (power > 0 && Math.random() < power);
+const scaledCount = n => Math.floor(n) + Number(talentProc(n % 1));
 
 const RECRUIT_STAGES = { ji: 6, fa: 13, xi: 20, priest: 27, vamp: 34, witch: 41 };
 for (const st of STAGES) if (Object.hasOwn(RECRUIT_STAGES, st.unlock)) delete st.unlock;

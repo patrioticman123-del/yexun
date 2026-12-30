@@ -45,16 +45,10 @@ Object.assign(GODS, {
   tudigong: { name: '土地公', cry: '免驚，阿伯在這裡。', col: '#a8e06a', after: 9, d: '全隊獲得 28% 護盾並持續回血 8 秒，這場額外補 1 瓶符水、香火錢 +15%。' },
   baosheng: { name: '保生大帝', cry: '藥到病除，一個都別走。', col: '#6affd0', after: 21, d: '全隊 8 秒不會倒下（鎖 1 血）、解除所有異常並回復 45% 血量。' },
 });
-COMBO.push(
-  ['timeslow', 'sunshot', '子彈時間', '時間慢下來，箭就更好瞄準了。', 0],
-  ['plaguevial', 'tea', '良藥苦口', '先下毒再喝青草茶，敵人痛、我們補。', 0],
-  ['paperhouse', 'camp', '紙兵點將', '紙屋一撐開，五營兵也更穩了。', 0],
-  ['tigerplate', 'burnpalace', '神火焚煞', '虎牌一敲，全場紙馬一起燒。', 0],
-);
 {
   const prev = heroStats;
   heroStats = function (id, h, items) { // eslint-disable-line no-func-assign
-    const s = prev(id, h, items), p = h.sk[3];
+    const s = prev(id, h, items), p = effectRank(h.sk[3]);
     if (id === 'zhizha') { s.atk = Math.round(s.atk * (1 + .04 * p) * 10) / 10; s.paperK = 1 + .06 * p; }
     if (id === 'plague') { s.heal += .06 * p; s.psnBonus = .05 * p; }
     if (id === 'tinker') { s.haste += .04 * p; s.turretK = 1 + .06 * p; }

@@ -79,24 +79,6 @@ Object.assign(Battle.prototype, {
     if (id === 'storm') { this.add({ k: 'veil', d: 1.4 }); for (let i = 0; i < 6; i++) this.after(i * .2, () => !u.dead && this.ghost(u, '#a080ff', .3)); }
     if (id === 'dash') { const x0 = u.x, y0 = u.y; this.after(.02, () => { for (let i = 0; i < 6; i++) this.add({ k: 'ghost', kind: 'xi', x: x0 + (u.x - x0) * i / 6, y: y0 + (u.y - y0) * i / 6, h: this.high(u), face: u.face, f: 2, col: '#a080ff', d: .2 + i * .06 }); this.add({ k: 'xcut', x: (x0 + u.x) / 2, y: (y0 + u.y) / 2 - 40, a: Math.atan2(u.y - y0, u.x - x0), one: 1, r: Math.abs(u.x - x0) * .5 + 40, col: '#c8b0ff', d: .35 }); }); }
   },
-  /* 連攜：四秒內換不同英雄接著放招會累積；湊到指定兩招就是合擊 */
-  link(u, id) {
-    const C = this.chain, T = this.time, R = this.recent = (this.recent || []).filter(q => T - q.t < 4); if (T - C.t < 4 && C.u !== u) C.n++; else if (C.u !== u || T - C.t >= 4) C.n = 1; C.t = T; C.u = u; C.id = id;
-    const i = COMBO.findIndex(k => k[1] === id && R.some(q => q.id === k[0] && (k[4] || q.u !== u)));
-    const partner = i < 0 ? null : R.findLast(q => q.id === COMBO[i][0] && (COMBO[i][4] || q.u !== u))?.u;
-    R.push({ id, u, t: T });
-    const bonded = partner && partner !== u && (this.bonds?.[bondKey(u.kind, partner.kind)] || 0) >= 3;
-    let v = 1 + Math.min(.2, .05 * (C.n - 1)), d = 2.5; if (C.n > 1) this.qi = Math.min(100, this.qi + 1 + C.n);
-    if (i >= 0) { v += bonded ? .6 : .45; if (bonded) this.name(u, '默契合擊'); d = { step: 6, firewalk: 5.5, rage: 5, trap: 6, cannon: 3.6 }[id] || 2.8; this.qi = Math.min(100, this.qi + 10); this.combo = { s: COMBO[i][2], t: 0, col: EL[id] }; this.flash = Math.max(this.flash, .2); this.halt(.09); this.shake = Math.max(this.shake, .4); this.sigil(u.x, u.y, 150, '#ffe08a', 1, 4); this.add({ k: 'rays', x: u.x, y: u.y - 55, r: 170, col: EL[id], d: .7 }); Snd.sfx('gong'); buzz(40); this.ev('combo', i); }
-    if (v > 1) { u.boost = T + d; u.boostV = v; }
-  },
-  comboNow(u, i) { const id = u.d.sk[i].id; return this.recent && u.sk[i] > 0 && u.cool[i] <= 0 && COMBO.some(k => k[1] === id && this.recent.some(q => q.id === k[0] && this.time - q.t < 4 && (k[4] || q.u !== u))); },
-  drawChain(c) {
-    const C = this.chain, k = (this.time - C.t) / 4, m = this.combo; c.save(); c.textAlign = 'center'; c.lineJoin = 'round';
-    if (C.n > 1 && k < 1) { const x = this.W - 92, y = 176, p = 1 + Math.max(0, 1 - k * 22) * .5; c.globalAlpha = Math.min(1, (1 - k) * 4); glow(c, x, y - 12, 62, '#ff9a3a', .4); c.font = `900 ${46 * p | 0}px ${FONT_T}`; c.lineWidth = 9; c.strokeStyle = '#1a0a1c'; c.strokeText(C.n, x, y); c.fillStyle = '#ffd23a'; c.fillText(C.n, x, y); c.font = `900 21px ${FONT_T}`; this.label(c, '連攜', x, y + 26, '#fff'); c.fillStyle = 'rgba(20,10,24,.7)'; c.fillRect(x - 40, y + 36, 80, 6); c.fillStyle = '#ffb03a'; c.fillRect(x - 40, y + 36, 80 * (1 - k), 6); }
-    if (m && m.t < 1.5) { const q = m.t / 1.5; { const e = q < .12 ? q / .12 : q > .75 ? (1 - q) / .25 : 1, x = this.W / 2, y = 205, w = 330 * e; c.globalAlpha = Math.max(0, e); const g = c.createLinearGradient(x - w, 0, x + w, 0); g.addColorStop(0, m.col + '00'); g.addColorStop(.5, '#6a1410'); g.addColorStop(1, m.col + '00'); c.fillStyle = g; c.fillRect(x - w, y - 44, w * 2, 62); c.fillStyle = '#ffd98a'; for (const o of [-46, 18]) { const h = c.createLinearGradient(x - w, 0, x + w, 0); h.addColorStop(0, '#ffd98a00'); h.addColorStop(.5, '#ffd98a'); h.addColorStop(1, '#ffd98a00'); c.fillStyle = h; c.fillRect(x - w, y + o, w * 2, 3); } const z = 1 + Math.max(0, 1 - q * 9) * .8; c.font = `900 ${50 * z | 0}px ${FONT_T}`; c.lineWidth = 11; c.strokeStyle = '#1a0a1c'; c.strokeText('合擊　' + m.s, x, y + 2); c.fillStyle = '#ffe9a0'; c.fillText('合擊　' + m.s, x, y + 2); } }
-    c.restore();
-  },
   /* 大招特寫 */
   cutin() {},
   /* ───── 七個絕學 ───── */

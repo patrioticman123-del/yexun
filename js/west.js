@@ -37,15 +37,11 @@ Object.assign(TALENTS, {
   vamp: [[['長鏈', '「血鏈」多拖一隻妖怪。'], ['凝血', '「血鏈」命中後獲得護盾。']], [['血爆', '「鮮血護盾」爆開的傷害加倍。'], ['厚血', '「鮮血護盾」護盾量 +35%。']], [['渴血', '「血月斬」每砍中一隻改為回復 7% 血量。'], ['新月', '「血月斬」冷卻 -30%。']]],
   witch: [[['骨盾', '骷髏兵血量 +60%，會吸引妖怪。'], ['骨刃', '骷髏兵攻擊 +40%。']], [['連環爆', '「骨爆」會再爆一次，威力 50%。'], ['骨灰', '「骨爆」範圍 +35%。']], [['萬聖夜', '「南瓜咒」範圍 +40%。'], ['甜點時間', '南瓜變回來時會爆炸。']]],
 });
-COMBO.push(
-  ['grip', 'judge', '血與聖光', '拖成一團，再請天光。兩邊都不太情願。'], ['raise', 'corpse', '骨頭煙火', '先叫起來，再炸掉。骷髏兵沒有意見。', 1], ['pumpk', 'thunder', '南瓜雷湯', '變成南瓜，再用雷煮熟。'],
-  ['nail', 'mslash', '釘月斬', '十字架釘住，巨劍收尾。'], ['holywater', 'feast', '東西合璧辦桌', '聖水和青草茶，其實滿搭的。'], ['bmoon', 'storm', '血月武林', '月亮紅了，木偶就更兇了。'],
-);
 Object.assign(HEROES.priest, { west: 1 }); Object.assign(HEROES.vamp, { west: 1 }); Object.assign(HEROES.witch, { west: 1 });
 {
   const old = heroStats;
   heroStats = function (id, h, items) { // eslint-disable-line no-func-assign
-    const s = old(id, h, items), p = h.sk[3];
+    const s = old(id, h, items), p = effectRank(h.sk[3]);
     if (id === 'priest') { s.atk = Math.round(s.atk * (1 + .04 * p) * 10) / 10; s.heal += .05 * p; }
     if (id === 'vamp') { s.hp = Math.round(s.hp * (1 + .05 * p)); s.leech += .1 + .02 * p; }
     if (id === 'witch') { s.atk = Math.round(s.atk * (1 + .04 * p) * 10) / 10; s.bone = 1 + .06 * p; }
