@@ -85,11 +85,14 @@ const nextStage = n => {
   if (i + 1 < arc.length) return arc[i + 1];
   return CHAPTERS[STAGES[n].ch + 1]?.stages?.[0] ?? -1;
 };
+// 每場通關的神品掉率（百分比）：一般關、頭目關。
+const DIVINE_DROP_PCT = [[.1, .2], [.3, .5], [1, 1.5], [2.5, 4]];
+const hasStageBoss = st => st.waves.some(wave => wave.some(([id]) => FOES[id].boss));
 const DIF_INFO = [
-  '<b>輕鬆</b>｜妖怪弱 42%～48%・經驗與香火錢 <b>×0.80</b>・藍裝 12%（神品低）',
-  '<b>普通</b>｜妖怪微調友善（血 -20% / 攻 -24%）・經驗與香火錢 <b>×1.0</b>・藍裝 35%+・開光 10%+・<b>可掉神品</b>',
-  '<b>困難</b>｜需走位與技術・經驗與香火錢 <b>×1.45</b>・<b>+1 階・藍裝 72% / 開光 30%+・神品高機率</b>',
-  '<b>厲鬼</b>｜需特殊陣容＋破招閃招・<b>經驗 +7 關 / 香火錢 ×2.2</b>・<b>必掉 +2 階藍裝起（開光 55%+・神品最高機率）</b>',
+  '<b>輕鬆</b>｜妖怪弱 42%～48%・經驗與香火錢 <b>×0.80</b>・藍裝 12%',
+  '<b>普通</b>｜妖怪微調友善（血 -20% / 攻 -24%）・經驗與香火錢 <b>×1.0</b>・藍裝 35%+・開光 10%+',
+  '<b>困難</b>｜需走位與技術・經驗與香火錢 <b>×1.45</b>・<b>+1 階・藍裝 72% / 開光 30%+</b>',
+  '<b>厲鬼</b>｜需特殊陣容＋破招閃招・<b>經驗 +7 關 / 香火錢 ×2.2</b>・<b>必掉 +2 階藍裝起（開光 55%+）</b>',
 ];
 const CAPTAIN = {
   jiang:  ['護陣先鋒', lv => `全隊血量 +${(6 + lv * .4).toFixed(1)}%・減傷 +${(2 + lv * .12).toFixed(1)}%`, (s, lv) => { s.hp = Math.round(s.hp * (1 + .06 + lv * .004)); s.arm = Math.min(.75, s.arm + .02 + lv * .0012); }],
@@ -240,6 +243,10 @@ const UI = {
     const isSide = !endless && n >= SIDE_N, st = endless ? { name: '中元守夜', waves: [], ch: 0 } : STAGES[n], ks = [...new Set(st.waves.flat().map(w => w[0]))], el = new Set(st.waves.flat().filter(w => w[2]).map(w => w[0])), o = opened(), far = !endless && !sideOpen(n); UI.cur = { n, endless }; if (!godOpen(S.god, o)) S.god = 'huye';
     if (!endless && !far && UI.told !== n) { UI.told = n; Vo.play('n', stageLine(n)); }
     const difIdx = UI.hard ? 3 : S.diff;
+    const divinePct = DIVINE_DROP_PCT[difIdx][hasStageBoss(st) ? 1 : 0];
+    const divineInfo = !endless && n === 1 && !S.stars[n]
+      ? '首勝必得 1 件隨機神品'
+      : `${endless ? '守住 5 波起，' : ''}神品掉率 ${divinePct}%`;
     const sortedGods = Object.keys(GODS).filter(g => godOpen(g, o)).sort((a, b) => GODS[a].after - GODS[b].after);
     const loot = endless ? ['huye', 'qixing', 'bagua'] : (CHAP_LOOT[st.ch] || ['taomu', 'pingan']);
     const ins = UI.stInspect;
@@ -256,7 +263,7 @@ const UI = {
       ? `<p style="font-size:15px">最高紀錄：<b style="color:#b85a10">${S.best ? S.best + ' 波' : '—'}</b>　｜　今剩 <b>${Merit.zy()}</b> 次<br><b style="color:var(--red2)">${Merit.affix().name}</b>：${Merit.affix().d}</p>`
       : `<div class="foes">${ks.map(k => { const no = far && !S.seen[k], on = ins && ins.type === 'foe' && ins.k === k; return no ? `<figure><span class="q">？</span>未遇過</figure>` : `<button class="foe-btn ${el.has(k) ? 'el' : ''} ${on ? 'on' : ''}" data-act="stfoe" data-k="${k}">${img(k)}<span>${FOES[k].name}</span></button>`; }).join('')}</div>`;
     const hasHeal = S.party.some(h => ['po', 'priest', 'plague', 'zhizha'].includes(h));
-    pop.hidden = false; pop.innerHTML = `<div class="fu st"><div class="st-head"><h2>${endless ? '' : isSide ? `番外　` : `第${cn(n)}關　`}${st.name}</h2>${far ? '' : `<div class="tabs dif">${LEVELS.map((l, i) => `<button class="${!UI.hard && S.diff === i ? 'on' : ''}" data-act="dif" data-id="${i}">${l.name}</button>`).join('')}${endless ? '' : `<button class="${UI.hard ? 'on' : ''}" data-act="dif" data-id="3" ${S.stars[n] ? '' : 'disabled'}>厲鬼${S.hard[n] ? ' ' + '★'.repeat(S.hard[n]) : S.stars[n] ? '' : ' 🔒'}</button>`}</div>`}</div>${far ? '' : `<p class="dif-info">${DIF_INFO[difIdx]}${!endless && !S.stars[n] ? '　｜　<span style="color:#6b4a3c">通關 1 次解鎖厲鬼</span>' : ''}</p>`}
+    pop.hidden = false; pop.innerHTML = `<div class="fu st"><div class="st-head"><h2>${endless ? '' : isSide ? `番外　` : `第${cn(n)}關　`}${st.name}</h2>${far ? '' : `<div class="tabs dif">${LEVELS.map((l, i) => `<button class="${!UI.hard && S.diff === i ? 'on' : ''}" data-act="dif" data-id="${i}">${l.name}</button>`).join('')}${endless ? '' : `<button class="${UI.hard ? 'on' : ''}" data-act="dif" data-id="3" ${S.stars[n] ? '' : 'disabled'}>厲鬼${S.hard[n] ? ' ' + '★'.repeat(S.hard[n]) : S.stars[n] ? '' : ' 🔒'}</button>`}</div>`}</div>${far ? '' : `<p class="dif-info">${DIF_INFO[difIdx]}・<b>${divineInfo}</b>${!endless && !S.stars[n] ? '　｜　<span style="color:#6b4a3c">通關 1 次解鎖厲鬼</span>' : ''}</p>`}
       <div class="st-mid">
         <div class="st-left">
           <h3>可能獲得（點選查看能力）</h3>
@@ -429,7 +436,7 @@ function startStage(n, endless) {
   show('battle', ''); paused = false; aimS = null; acc = 0;
   tut = n === 0 && !S.tut && !endless && S.party.includes('jiang') && S.party.includes('po') ? { i: 0 } : null; UI.cur = { n, endless };
   B = new Battle({ party, waves: st.waves, bg: CHAPTERS[st.ch].bg, n: endless ? 0 : n, scale: !endless && st.scale !== undefined ? st.scale : undefined, baseN: Math.max(0, opened() - 4), endless, affix: endless ? Merit.affix() : null, survive: !endless && st.survive || 0, defend: !endless && !!st.defend, mirror: !endless && !!st.mirror, hard: UI.hard && !endless, lvl: LEVELS[S.diff], auto: !tut && !!S.autoBattle, bonds: S.bond, W, onEvent: onBattle }); if (cap && cap[3]) B.bonus = (B.bonus || 1) * cap[3](clv); UI.lots = null; buildHud();
-  const boss = !endless && st.waves.flat().some(w => FOES[w[0]].boss); side(B.bg); Snd.music('b-' + B.bg); Snd.amb(B.bg); B.noCut = true; Snd.preload('win'); Vo.preload([...S.party, ...new Set(st.waves.flat().map(w => w[0]))]); if (st.waves.length && n % 3 === 2) Snd.preload(GHOSTS.some(g => st.waves.flat().some(w => w[0] === g)) ? 'ghost' : 'boss');
+  const boss = hasStageBoss(st); side(B.bg); Snd.music('b-' + B.bg); Snd.amb(B.bg); B.noCut = true; Snd.preload('win'); Vo.preload([...S.party, ...new Set(st.waves.flat().map(w => w[0]))]); if (st.waves.length && n % 3 === 2) Snd.preload(GHOSTS.some(g => st.waves.flat().some(w => w[0] === g)) ? 'ghost' : 'boss');
   if (!endless && !S.said[n]) { paused = true; talk(SCRIPT[n], () => { S.said[n] = 1; save(); paused = false; hint(n); }); } else hint(n);
 }
 function hint(n) {
@@ -516,11 +523,59 @@ function onBattle(n, d) {
 function finish(win) {
   const { n, endless } = UI.cur, secs = Math.round(B.time), wv = B.wave; let xp, gold, drop = null, stars = 0, news = []; const progress = opened(); if (tut) endTut();
   const pickGear = () => { const pool = !endless && STAGES[n] && CHAP_LOOT[STAGES[n].ch]; return (pool && Math.random() < .8) ? pool[Math.random() * pool.length | 0] : BASE_GEAR[Math.random() * BASE_GEAR.length | 0]; };
-  const sn = !endless ? stageScaleOf(n) : opened(), prog = Math.min(1, sn / 44), isBoss = !endless && STAGES[n] && STAGES[n].waves.flat().some(w => FOES[w[0]].boss);
-  const mkDivine = () => ({ id: S.nid++, b: DIVINE_GEAR[Math.random() * DIVINE_GEAR.length | 0], lv: 1, r: 3 });
-  if (endless) { xp = 26 * wv; gold = 40 + 34 * wv; if (wv > S.best) { S.best = wv; news.push('刷新最佳紀錄'); } win = false; if (wv >= 5) { const dc = Math.min(.18, .015 + wv * .008); if (Math.random() < dc) { drop = mkDivine(tierNow()); news.push(`神品降臨！獲得「${GEAR[drop.b].name}」`); } else drop = mkItem(BASE_GEAR[Math.random() * BASE_GEAR.length | 0], tierNow(), Math.min(.4, wv * .02)); } }
-  else if (win && B.hard) { const first = !S.hard[n]; stars = 1 + (B.falls ? 0 : 1) + (secs <= par(n) * 1.3 ? 1 : 0); S.hard[n] = Math.max(S.hard[n] || 0, stars); xp = stageXp(sn + 7) * (first ? 1 : .8); gold = stageGold(n + 7) * (first ? 2.2 : 1.1); const dropLv = Math.min(13, tierOf(n) + 2), dc = (.07 + prog * .15) * (isBoss ? 1.6 : 1); if (Math.random() < dc) { drop = mkDivine(dropLv); news.push(`神品降臨！獲得「${GEAR[drop.b].name}」`); } else { drop = mkItem(pickGear(), dropLv, .55 + prog * .25); drop.r = Math.max(1, drop.r); news.push(first ? '厲鬼難度首次通過（必掉 +2 階藍裝以上）' : '厲鬼加成：+2 階高階法器掉落（香火錢 ×2.2）'); } }
-  else if (win) { const first = !S.stars[n]; stars = 1 + (B.falls ? 0 : 1) + (secs <= par(n) ? 1 : 0); S.stars[n] = Math.max(S.stars[n] || 0, stars); xp = stageXp(sn) * (first ? 1 : .45); gold = stageGold(n) * (first ? 1.5 : .8); const dropLv = Math.min(13, tierOf(n) + (S.diff === 2 ? 1 : 0)), divBase = S.diff === 2 ? .035 + prog * .095 : S.diff === 1 ? .015 + prog * .055 : .005 + prog * .02, dc = divBase * (isBoss ? 1.6 : 1); if ((n === 1 && first) || Math.random() < dc) { drop = mkDivine(dropLv); news.push(`神品降臨！獲得「${GEAR[drop.b].name}」`); } else { const dGold = S.diff === 2 ? .30 + prog * .18 : S.diff === 1 ? .10 + prog * .10 : 0, dBlue = S.diff === 2 ? .72 : S.diff === 1 ? .35 + prog * .15 : .12; if (first || isBoss || S.diff === 2 || Math.random() < .65) { drop = mkItem(pickGear(), dropLv, isBoss ? Math.max(.25, dGold) : dGold); if (!drop.r && Math.random() < dBlue) drop.r = 1; } if (S.diff === 2) news.push('困難加成：經驗/錢 ×1.45・+1 階高機率藍裝與開光'); } if (n === 20 && first) (UI.queue = UI.queue || []).push('ending'); if (n === 44 && first) (UI.queue = UI.queue || []).push('ending2'); if (n >= SIDE_N && first && STAGES[n]) { const arr = arcStages(STAGES[n].ch), ek = 'end_ch' + STAGES[n].ch; if (arr[arr.length - 1] === n && STORY[ek] && !S.said[ek]) (UI.queue = UI.queue || []).push(ek); } }
+  const sn = !endless ? stageScaleOf(n) : opened();
+  const prog = Math.min(1, sn / 44), isBoss = !endless && hasStageBoss(STAGES[n]);
+  const divinePct = DIVINE_DROP_PCT[B.hard && !endless ? 3 : S.diff][isBoss ? 1 : 0];
+  const guaranteed = win && !endless && !B.hard && n === 1 && !S.stars[n];
+  const rollDivine = () => {
+    if (!guaranteed && Math.random() * 100 >= divinePct) return false;
+    const b = DIVINE_GEAR[Math.floor(Math.random() * DIVINE_GEAR.length)];
+    drop = { id: S.nid++, b, lv: 1, r: 3 };
+    news.push(`${guaranteed ? '首勝獎勵' : '神品降臨'}！獲得「${GEAR[b].name}」`);
+    return true;
+  };
+  if (endless) {
+    xp = 26 * wv;
+    gold = 40 + 34 * wv;
+    if (wv > S.best) { S.best = wv; news.push('刷新最佳紀錄'); }
+    win = false;
+    if (wv >= 5 && !rollDivine()) {
+      drop = mkItem(BASE_GEAR[Math.random() * BASE_GEAR.length | 0], tierNow(), Math.min(.4, wv * .02));
+    }
+  } else if (win && B.hard) {
+    const first = !S.hard[n];
+    stars = 1 + (B.falls ? 0 : 1) + (secs <= par(n) * 1.3 ? 1 : 0);
+    S.hard[n] = Math.max(S.hard[n] || 0, stars);
+    xp = stageXp(sn + 7) * (first ? 1 : .8);
+    gold = stageGold(n + 7) * (first ? 2.2 : 1.1);
+    if (!rollDivine()) {
+      drop = mkItem(pickGear(), Math.min(13, tierOf(n) + 2), .55 + prog * .25);
+      drop.r = Math.max(1, drop.r);
+      news.push(first ? '厲鬼難度首次通過（必掉 +2 階藍裝以上）' : '厲鬼加成：+2 階高階法器掉落（香火錢 ×2.2）');
+    }
+  } else if (win) {
+    const first = !S.stars[n];
+    stars = 1 + (B.falls ? 0 : 1) + (secs <= par(n) ? 1 : 0);
+    S.stars[n] = Math.max(S.stars[n] || 0, stars);
+    xp = stageXp(sn) * (first ? 1 : .45);
+    gold = stageGold(n) * (first ? 1.5 : .8);
+    if (!rollDivine()) {
+      const dropLv = Math.min(13, tierOf(n) + (S.diff === 2 ? 1 : 0));
+      const dGold = S.diff === 2 ? .30 + prog * .18 : S.diff === 1 ? .10 + prog * .10 : 0;
+      const dBlue = S.diff === 2 ? .72 : S.diff === 1 ? .35 + prog * .15 : .12;
+      if (first || isBoss || S.diff === 2 || Math.random() < .65) {
+        drop = mkItem(pickGear(), dropLv, isBoss ? Math.max(.25, dGold) : dGold);
+        if (!drop.r && Math.random() < dBlue) drop.r = 1;
+      }
+      if (S.diff === 2) news.push('困難加成：經驗/錢 ×1.45・+1 階高機率藍裝與開光');
+    }
+    if (n === 20 && first) (UI.queue = UI.queue || []).push('ending');
+    if (n === 44 && first) (UI.queue = UI.queue || []).push('ending2');
+    if (n >= SIDE_N && first) {
+      const arr = arcStages(STAGES[n].ch), ek = 'end_ch' + STAGES[n].ch;
+      if (arr[arr.length - 1] === n && STORY[ek] && !S.said[ek]) (UI.queue = UI.queue || []).push(ek);
+    }
+  }
   else { xp = stageXp(sn) * .2; gold = stageGold(n) * .2; }
   { const k = !endless && win && STAGES[n] && STAGES[n].unlock; if (k && !S.heroes[k]) { if (n >= SIDE_N && !B.hard && S.diff === 0) news.push(`用普通以上難度打贏頭目，才能讓${HEROES[k].name}加入`); else { UI.joined = k; S.heroes[k] = newHero(5); news.push(`${HEROES[k].name}加入夜巡小隊`); } } }
   Merit.done(win, endless, wv, B.falls); if (win) { S.bond = S.bond || {}; for (let i = 0; i < S.party.length; i++) for (let j = i + 1; j < S.party.length; j++) { const k = bondKey(S.party[i], S.party[j]); S.bond[k] = (S.bond[k] || 0) + 1; } } if (win && UI.bountyRun && !Merit.day().bd) { Merit.day().bd = 1; const bi = mkItem(Object.keys(GEAR)[Math.random() * 8 | 0], tierNow(), .35); bi.r = Math.max(1, bi.r); S.items.push(bi); S.gold += 300; news.push(`懸賞獎勵：+300 香火錢、${RAR[bi.r].name}「${GEAR[bi.b].name}」`); UI.bountyRun = 0; } if (Merit.any() && (Merit.jobs().some(j => j.ok && !j.got) || ACH.some(a => !S.ach[a[0]] && a[3]() >= a[4]))) news.push('功德有獎勵可以領'); if (endless && B.got) news.push('這次的籤：' + B.got.join('、'));
