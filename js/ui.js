@@ -14,7 +14,7 @@ const LEVELS = [
 ];
 const newHero = lv => {
   const sk = startingSkills(lv), points = pointsAtLevel(lv);
-  return { lv, xp: 0, pts: skillPointsAtLevel(lv), ap: points, tp: points, sk, at: [0, 0, 0], tal: TAL_LV.map(() => 0), talRanks: TAL_LV.map(() => 0), eq: { w: 0, a: 0 } };
+  return { lv, xp: 0, pts: skillPointsAtLevel(lv), ap: points, tp: points, sk, at: [0, 0, 0], talRanks: newTalentRanks(), eq: { w: 0, a: 0 } };
 };
 const clearCount = () => S.stars.filter(Boolean).length;
 const canUpgrade = (h, i) => {
@@ -22,9 +22,10 @@ const canUpgrade = (h, i) => {
   const gate = skillGate(i, h.sk[i] + 1);
   return h.lv >= gate.lv && clearCount() >= gate.clears;
 };
-const availableTalents = h => TAL_LV.some((lv, i) => h.lv >= lv && h.talRanks[i] < TALENT_MAX) ? h.tp : 0;
+const canInvestTalent = (h, i) => !!h?.tp && h.lv >= TAL_LV[i] && sumRanks(h.talRanks[i]) < TALENT_MAX;
+const availableTalents = h => TAL_LV.some((_, i) => canInvestTalent(h, i)) ? h.tp : 0;
 const todo = h => (h.sk.some((_, i) => canUpgrade(h, i)) ? h.pts : 0) + h.ap + availableTalents(h);
-const fresh = () => ({ v: 1, growth: 3, gold: 120, heroes: Object.fromEntries(START_HEROES.map(i => [i, newHero(1)])), party: [...START_HEROES], stars: [], items: [], shop: [], nid: 1, seen: {}, sfx: true, music: true, voice: true, tut: 0, best: 0, said: {}, oldGods: [], speed: 1, hard: [], day: {}, ach: {}, cnt: {}, chest: {}, tale: {}, god: 'huye', diff: 1, buzz: true, cutin: false, map2: 1 });
+const fresh = () => ({ v: 1, growth: 4, gold: 120, heroes: Object.fromEntries(START_HEROES.map(i => [i, newHero(1)])), party: [...START_HEROES], stars: [], items: [], shop: [], nid: 1, seen: {}, sfx: true, music: true, voice: true, tut: 0, best: 0, said: {}, oldGods: [], speed: 1, hard: [], day: {}, ach: {}, cnt: {}, chest: {}, tale: {}, god: 'huye', diff: 1, buzz: true, cutin: false, map2: 1 });
 let S = fresh();
 const peek = i => { try { const j = JSON.parse(LS.get(SLOT(i))); return j && j.v === 1 && j.heroes ? j : null; } catch (e) { return null; } };
 function loadSave() {
@@ -50,13 +51,17 @@ function loadSave() {
         const old = h.sk[i] || 0;
         return Math.max(rank, old >= 5 ? SKILL_MAX : old);
       });
-      h.tal = TAL_LV.map((_, i) => h.tal?.[i] || 0);
-      h.talRanks = h.tal.map(choice => choice ? TALENT_MAX : 0);
       h.at = migrateAttributes(h.at || [0, 0, 0]);
       h.ap = Math.max(0, points - sumRanks(h.at));
-      h.tp = Math.max(0, points - sumRanks(h.talRanks));
     }
-    S.growth = 3;
+  }
+  if (S.growth < 4) {
+    for (const h of Object.values(S.heroes)) {
+      h.talRanks = migrateTalentRanks(h.tal, S.growth === 3 ? h.talRanks : null);
+      h.tp = Math.max(0, pointsAtLevel(h.lv) - sumRanks(h.talRanks.flat()));
+      delete h.tal;
+    }
+    S.growth = 4;
   }
   for (const h of Object.values(S.heroes)) h.pts = unspentSkillPoints(h);
   if (!S.map2) { if (S.stars.length > 9) { const a = S.stars; S.stars = a.slice(0, 9); [9, 10, 11].forEach(i => { if (a[i]) for (let k = 9; k <= i + 6; k++) S.stars[k] = S.stars[k] || (k >= 15 ? a[k - 6] : 1); }); } S.map2 = 1; for (const k in S.said) if (k !== 'intro') delete S.said[k]; }
@@ -290,15 +295,14 @@ const UI = {
     if (id) curHero = id; if (tab) curTab = tab; const own = !!S.heroes[curHero], at = STAGES.findIndex(x => x.unlock === curHero) + 1; if (!own && curTab !== 'talent') curTab = 'skill'; const h = S.heroes[curHero] || { ...newHero(1), sk: [0, 0, 0, 0, 0], pts: 0, ap: 0 }, d = HEROES[curHero], s = own ? statsOf(curHero) : heroStats(curHero, h, []), top0 = $('.hl') ? $('.hl').scrollTop : 0, tn = availableTalents(h);
     const tabs = own ? [['skill', '技能', h.pts], ['talent', '天賦', tn], ['attr', '修行', h.ap], ['gear', '裝備', 0]] : [['skill', '技能', 0], ['talent', '天賦', 0]];
     const k = d.sk[curSk], rk = h.sk[curSk];
+    const skillWaiting = own && h.pts && !h.sk.some((_, i) => canUpgrade(h, i));
     const body = {
       skill: () => `<div class="skrow">${ORDER.map(i => `<button class="ski ${i === curSk ? 'on' : ''} ${h.sk[i] || !own ? '' : 'no'}" data-act="sk" data-i="${i}">${ico(skIcon(curHero, i))}<span>${!own || h.lv < d.sk[i].lv ? d.sk[i].lv + ' 級' : h.sk[i] + ' / ' + SKILL_MAX}</span></button>`).join('')}</div>
-        <div class="skd"><div class="top">${ico(skIcon(curHero, curSk), 'lg')}<div><h3>${k.name}</h3><p class="pips">${'<i class="on"></i>'.repeat(rk)}${'<i></i>'.repeat(SKILL_MAX - rk)}</p><small>${curSk === 3 || k.auto ? '被動' : `冷卻 ${k.cd} 秒`}</small></div>${own ? `<button class="btn sm" data-act="up" data-i="${curSk}" ${!canUpgrade(h, curSk) ? 'disabled' : ''}>${rk >= SKILL_MAX ? '已滿級' : rk ? '升級' : curSk === 3 ? '學習' : '等級解鎖'}${h.pts ? `<small>剩 ${h.pts} 點</small>` : ''}</button>` : ''}</div><p>${skillText(k, Math.max(1, rk))}</p>${own ? '' : `<p class="nx">練到滿級：${k.d(effectRank(SKILL_MAX)).replace(/^絕學：/, '')}</p>`}${skillPreview(d, h, curSk)}${(SK_ST[k.id] || []).map(q => `<p class="stg"><b style="background:${STATUS[q][1]}">${STATUS[q][0]}</b>${STATUS[q][2]}</p>`).join('')}${own ? `<div style="margin-top:10px;display:flex;align-items:center;gap:10px"><button class="btn ${UI.rq === 'sk' ? '' : 'alt'} sm" data-act="respec_sk">${UI.rq === 'sk' ? '再點確認重置技能' : '重置技能（免費）'}</button><span class="hint" style="padding:0">依目前等級重新分配技能點</span></div>` : ''}</div>`,
-      talent: () => `<p class="hint">剩 <b>${own ? h.tp : 0}</b> 點。每層二選一，可投 ${TALENT_MAX} 點。額外召喚等不可分割的效果依投入點數提高發動機率。</p>` + TALENTS[curHero].map((tier, i) => {
-        const rank = h.talRanks[i], choice = h.tal[i];
-        return `<div class="tl"><b>${TAL_LV[i]}<br>級</b>${tier.map((option, j) => {
-          const selected = choice === j + 1;
-          const blocked = !own || !h.tp || h.lv < TAL_LV[i] || rank >= TALENT_MAX || (choice && !selected);
-          return `<button class="tal ${selected ? 'on' : ''}" data-act="talent" data-i="${i}" data-j="${j + 1}" ${blocked ? 'disabled' : ''}>${ico(skIcon(curHero, [0, 1, 2, 3, 0, 4][i]))}<b>${option[0]} ${selected ? rank : 0} / ${TALENT_MAX}</b><span>滿階：${option[1]}</span></button>`;
+        <div class="skd"><div class="top">${ico(skIcon(curHero, curSk), 'lg')}<div><h3>${k.name}</h3><p class="pips">${'<i class="on"></i>'.repeat(rk)}${'<i></i>'.repeat(SKILL_MAX - rk)}</p><small>${curSk === 3 || k.auto ? '被動' : `冷卻 ${k.cd} 秒`}</small></div>${own ? `<button class="btn sm" data-act="up" data-i="${curSk}" ${!canUpgrade(h, curSk) ? 'disabled' : ''}>${rk >= SKILL_MAX ? '已滿級' : rk ? '升級' : curSk === 3 ? '學習' : '等級解鎖'}${h.pts ? `<small>剩 ${h.pts} 點</small>` : ''}</button>` : ''}</div><p>${skillText(k, Math.max(1, rk))}</p>${own ? '' : `<p class="nx">練到滿級：${k.d(effectRank(SKILL_MAX)).replace(/^絕學：/, '')}</p>`}${skillPreview(d, h, curSk)}${skillWaiting ? '<p class="nx">技能點已保留，達到升階條件後即可使用。</p>' : ''}${(SK_ST[k.id] || []).map(q => `<p class="stg"><b style="background:${STATUS[q][1]}">${STATUS[q][0]}</b>${STATUS[q][2]}</p>`).join('')}${own ? `<div style="margin-top:10px;display:flex;align-items:center;gap:10px"><button class="btn ${UI.rq === 'sk' ? '' : 'alt'} sm" data-act="respec_sk">${UI.rq === 'sk' ? '再點確認重置技能' : '重置技能（免費）'}</button><span class="hint" style="padding:0">依目前等級重新分配技能點</span></div>` : ''}</div>`,
+      talent: () => `<p class="hint">剩 <b>${own ? h.tp : 0}</b> 點。每層兩邊都可加點，合計最多 ${TALENT_MAX} 點。額外召喚等不可分割的效果依投入點數提高發動機率。</p>` + TALENTS[curHero].map((tier, i) => {
+        const ranks = h.talRanks[i], blocked = !own || !canInvestTalent(h, i);
+        return `<div class="tl"><b>${TAL_LV[i]}級<br><small>${sumRanks(ranks)}/${TALENT_MAX}</small></b>${tier.map((option, j) => {
+          return `<button class="tal ${ranks[j] ? 'on' : ''}" data-act="talent" data-i="${i}" data-j="${j + 1}" ${blocked ? 'disabled' : ''}>${ico(skIcon(curHero, [0, 1, 2, 3, 0, 4][i]))}<b>${option[0]} ${ranks[j]} / ${TALENT_MAX}</b><span>滿階：${option[1]}</span></button>`;
         }).join('')}</div>`;
       }).join('') + (own ? `<div style="margin-top:8px"><button class="btn ${UI.rq === 'tal' ? '' : 'alt'} sm" data-act="respec_tal">${UI.rq === 'tal' ? '再點確認重置天賦' : '重置天賦（免費）'}</button></div>` : ''),
       attr: () => `<div class="atr">${ATTR.map((t, i) => `<button data-act="attr" data-i="${i}" ${h.ap && h.at[i] < ATTR_MAX ? '' : 'disabled'}>${ico(['a_hp', 'a_atk', 'a_spd'][i], 'lg')}<b>${t[0]} ${h.at[i]} / ${ATTR_MAX}</b><span>${t[1].replace('、', '<br>')}</span></button>`).join('')}</div><p class="hint">點圖加 1 點，剩 <b>${h.ap}</b> 點。</p><div style="display:flex;align-items:center;gap:10px"><button class="btn ${UI.rq === 'at' ? '' : 'alt'} sm" data-act="respec_at">${UI.rq === 'at' ? '再點確認重置修行' : '重置修行（免費）'}</button><span class="hint" style="padding:0">依目前等級重新分配修行點</span></div>`,
@@ -656,9 +660,11 @@ const ACT = {
   't-buzz': () => { S.buzz = !S.buzz; save(); UI.opts(); if (S.buzz) buzz(30); }, 't-cutin': () => { S.cutin = !S.cutin; save(); UI.opts(); },
   tab: e => { UI.rq = 0; UI.team(0, e.dataset.id); },
   talent: e => {
-    const h = S.heroes[curHero], i = +e.dataset.i, choice = +e.dataset.j;
-    if (!h?.tp || h.lv < TAL_LV[i] || h.talRanks[i] >= TALENT_MAX || (h.tal[i] && h.tal[i] !== choice)) return;
-    UI.rq = 0; h.tp--; h.tal[i] = choice; h.talRanks[i]++;
+    const h = S.heroes[curHero], i = +e.dataset.i, side = +e.dataset.j - 1;
+    if ((side !== 0 && side !== 1) || !canInvestTalent(h, i)) return;
+    UI.rq = 0;
+    h.tp--;
+    h.talRanks[i][side]++;
     save(); Snd.sfx('skill'); UI.team();
   },
   attr: e => {
@@ -676,7 +682,7 @@ const ACT = {
   respec_tal: () => {
     if (UI.rq !== 'tal') { UI.rq = 'tal'; UI.team(); return toast('再點一次確定重置天賦'); }
     UI.rq = 0; const h = S.heroes[curHero];
-    h.tal = TAL_LV.map(() => 0); h.talRanks = TAL_LV.map(() => 0); h.tp = pointsAtLevel(h.lv);
+    h.talRanks = newTalentRanks(); h.tp = pointsAtLevel(h.lv);
     save(); Snd.sfx('gong'); toast('天賦點數已全部歸還'); UI.team();
   },
   respec_at: () => {

@@ -20,7 +20,7 @@ class Battle {
       if (af === 'wind') s.cdr = Math.min(.55, (s.cdr || 0) + .2);
       if (af === 'blood') s.leech = (s.leech || 0) + .08;
       const u = this.mk('hero', p.id, this.W * .3 - (i % 2) * 95 - (s.rng > 100 ? 90 : 0), TOP + 24 + i * 48, s);
-      Object.assign(u, { slot: i, d, sk: p.h.sk, tal: p.h.tal || [], talRanks: p.h.talRanks, lv: p.h.lv, cool: [0, 0, 0, 0, 0], size: 1, healer: !!d.healer, color: d.color, set: s.set || null, relics: s.relics || [], relicCd: 0, relicIdx: 0 }); return u;
+      Object.assign(u, { slot: i, d, sk: p.h.sk, talRanks: p.h.talRanks, lv: p.h.lv, cool: [0, 0, 0, 0, 0], size: 1, healer: !!d.healer, color: d.color, set: s.set || null, relics: s.relics || [], relicCd: 0, relicIdx: 0 }); return u;
     });
     this.ev('start');
   }

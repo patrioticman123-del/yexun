@@ -23,7 +23,7 @@ const Join = {
   T: [0, 3.1, 5.1, 8.7], // 走來、特寫、出招、亮相的起點
   play(id, done) {
     const d = JOIN[id]; if (!d) return done && done(); if (Art.miss(Art.join(id)).length && !Art.pass) return Art.gate(Art.join(id), () => { Art.pass = 1; this.play(id, done); Art.pass = 0; }); if (!this.el) { this.el = document.createElement('div'); this.el.id = 'join'; stage.appendChild(this.el); }
-    Vo.preload(['n', id]); const lv = 9, h = { ...newHero(lv), sk: [3, 3, 3, 3, 3], tal: [0, 0, 0] }, b = new Battle({ party: [{ id, h, stats: heroStats(id, h, []) }], waves: [[], []], bg: d.bg, n: 1, W, onEvent() {} }); b.noCut = true; b.text = b.name = b.drawBar = () => {}; b.wave = 0; b.waveWait = 1e9; b.sel = -1;
+    Vo.preload(['n', id]); const lv = 9, h = { ...newHero(lv), sk: [3, 3, 3, 3, 3] }, b = new Battle({ party: [{ id, h, stats: heroStats(id, h, []) }], waves: [[], []], bg: d.bg, n: 1, W, onEvent() {} }); b.noCut = true; b.text = b.name = b.drawBar = () => {}; b.wave = 0; b.waveWait = 1e9; b.sel = -1;
     const u = b.heroes[0]; u.x = W * .42; u.y = 380; u.hp = u.max = 9e5; u.spd = 0; u.next = 1e9; ['moxin', 'shui', 'she', 'moxin', 'shui'].forEach((k, i) => { const f = b.spawn(k, 0); f.x = W * .42 + 150 + (i % 3) * 62; f.y = 318 + i * 30; f.hp = f.max = u.atk * 5; f.next = f.trick = 1e9; f.spd = 0; f.inn = 1; });
     this.on = { id, d, b, u, t: 0, ph: -1, done, fired: 0, cx: W * .42 }; stage.classList.add('joining'); this.el.hidden = false; this.el.innerHTML = '<button class="full" data-act="joinnext" aria-label="下一段"></button><p></p><button class="skip" data-act="joinskip">跳過</button>'; Snd.music('story');
   },
