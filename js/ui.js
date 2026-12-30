@@ -181,7 +181,7 @@ const UI = {
         <div class="t-utils">
           ${!Guide.isIOS && !Guide.app() ? '<button class="t-ico gold" data-act="qinst">安裝到桌面</button>' : ''}
           ${Guide.canFull() && !Guide.app() ? '<button class="t-ico" data-act="full">全螢幕</button>' : ''}
-          <button class="t-ico" data-act="opts">設定</button>
+          <button class="t-ico t-settings" data-act="opts" aria-label="設定" title="設定"><span aria-hidden="true"></span></button>
         </div>
       </div>
       <div class="t-rail l">
