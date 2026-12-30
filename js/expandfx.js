@@ -42,7 +42,7 @@ Object.assign(EL, {
 });
 {
   const B0 = Battle.prototype;
-  const o = { arts: B0.arts, aim: B0.aim, aimR: B0.aimR, hit: B0.hit, mend: B0.mend, step: B0.step, paint: B0.paint, brainFoe: B0.brainFoe, nextWave: B0.nextWave, callGod: B0.callGod, bossMove: B0.bossMove, link: B0.link };
+  const o = { arts: B0.arts, aim: B0.aim, aimR: B0.aimR, hit: B0.hit, mend: B0.mend, step: B0.step, paint: B0.paint, brainFoe: B0.brainFoe, nextWave: B0.nextWave, callGod: B0.callGod, bossMove: B0.bossMove };
   const AIM = { papercrane: 105, plaguevial: 120, herbsteam: 135, timeslow: 135 };
 
   Object.assign(B0, {
@@ -76,19 +76,6 @@ Object.assign(EL, {
         a *= 1 + Math.min(.45, pn * .1);
       }
       return o.mend.call(this, src, u, a, quiet);
-    },
-    link(u, id) {
-      const prev = this.chain.n;
-      o.link.call(this, u, id);
-      // 小隊默契度：若本場觸發合擊的兩位英雄默契 >= 3，增傷再 +15%（合計 +65%）
-      if (this.combo && u.boost > this.time && typeof S !== 'undefined' && S.bond && this.recent && this.recent.length >= 2) {
-        const r = this.recent[this.recent.length - 2];
-        if (r && r.u && r.u !== u) {
-          const k = [u.kind, r.u.kind].sort().join('_');
-          if ((S.bond[k] || 0) >= 3) { u.boostV += .15; this.name(u, '默契合擊'); }
-        }
-      }
-      return prev;
     },
     nextWave() {
       o.nextWave.call(this);

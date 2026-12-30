@@ -85,7 +85,7 @@ const GODS = {
   zhongkui: { name: '鍾馗', cry: '斬盡世間不平鬼！', col: '#ff4a3a', after: 12, d: '巨劍從天而降，重創最強的妖怪；血量低於四成的小妖直接退散。' },
 };
 /* 天賦：4、8、12 級各選一個 */
-const TAL_LV = [4, 8, 12];
+const TAL_LV = [5, 10, 15, 20, 25, 30];
 const TALENTS = {
   jiang: [[['鐵面', '被「開路喝」嘲諷的妖怪攻擊 -25%。'], ['先鋒', '「開路喝」的護盾 +60%。']], [['連環枷', '「魚枷鎖」範圍 +40%。'], ['重枷', '「魚枷鎖」傷害加倍。']], [['震地', '「步罡踏斗」會讓妖怪減速，傷害 +30%。'], ['不倒金身', '每場一次，倒下前保住性命並回復 30% 血量。']]],
   po: [[['甘草回甘', '「青草茶」額外讓全隊持續回血 6 秒。'], ['濃茶', '「青草茶」回復量 +35%。']], [['驅邪艾', '「艾草煙」會灼傷煙裡的妖怪。'], ['大艾灸', '「艾草煙」範圍與時間 +35%。']], [['藥到回春', '「還陽湯」冷卻 -40%。'], ['護心湯', '普通治療會附加少量護盾。']]],
@@ -205,11 +205,14 @@ const heroSet = (h, items) => {
   return SETS.find(s => s.w === w.b && s.a === a.b) || null;
 };
 
-const MAX_LV = 50;
-const xpNeed = lv => Math.round(55 + 34 * (lv - 1));
+const MAX_LV = 30;
+const xpNeed = lv => {
+  const n = lv - 1;
+  return lv < 5 ? 55 + 24 * n : Math.round(130 + 23 * (n - 4) + 1.9 * (n - 4) ** 2);
+};
 /* 妖怪強度：n = 關卡序號 0 起。前七章慢慢加，第八章以後改成緩坡，跟著英雄成長走 */
 const foeScale = n => { const m = Math.min(n, 20), k = Math.max(0, n - 20), z = .86 - .004 * m; return { hp: (1.1 + .34 * m + .021 * m * m) * (z + .04) * (1 + .064 * k), atk: (1.35 + .41 * m + .0115 * m * m) * z * (1 + .038 * k) }; };
-const stageXp = n => 62 + 30 * n;
+const stageXp = n => 62 + 18 * n;
 const stageGold = n => 60 + 22 * n;
 
 function gearStats(it) {
@@ -225,7 +228,7 @@ const gearPrice = it => GEAR[it.b].divine ? 8800 : Math.round(70 * (1 + .55 * (i
 
 /* 算出一名英雄帶上戰場的數值 */
 function heroStats(id, h, items) {
-  const d = HEROES[id], g = 1 + .078 * (h.lv - 1), p = h.sk[3];
+  const d = HEROES[id], g = (1 + .099 * (h.lv - 1)) * (1 + (d.recruitBonus || 0)), p = h.sk[3];
   const s = { hp: d.hp * g, atk: d.atk * g, arm: d.arm, spd: d.spd, rng: d.rng, cd: d.cd, crit: .05, cdr: 0, regen: 0, haste: 0, leech: 0, heal: 1 };
   (h.at || []).forEach((n, i) => { const e = ATTR[i][2]; if (e.hp) s.hp *= 1 + e.hp * n; if (e.atk) s.atk *= 1 + e.atk * n; if (e.haste) { s.haste += e.haste * n; s.crit += e.crit * n; } });
   const relics = [];
@@ -241,6 +244,9 @@ function heroStats(id, h, items) {
   if (id === 'ji') { s.atk *= 1 + .05 * p; s.leech += .02 * p; }
   if (id === 'fa') { s.cdr += .03 * p; s.hp *= 1 + .04 * p; }
   if (id === 'xi') { s.crit += .04 * p; s.spd *= 1 + .03 * p; }
+  if (h.tal?.[3] === 1) s.hp *= 1.08;
+  if (h.tal?.[3] === 2) s.atk *= 1.06;
+  if (h.tal?.[5] === 2) { s.haste += .08; s.arm += .03; }
   s.arm = Math.min(s.arm, .7); s.cdr = Math.min(s.cdr, .45);
   const st = heroSet(h, items); if (st) s.set = st.k;
   s.hp = Math.round(s.hp); s.atk = Math.round(s.atk * 10) / 10;

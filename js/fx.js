@@ -82,9 +82,12 @@ Object.assign(Battle.prototype, {
   /* 連攜：四秒內換不同英雄接著放招會累積；湊到指定兩招就是合擊 */
   link(u, id) {
     const C = this.chain, T = this.time, R = this.recent = (this.recent || []).filter(q => T - q.t < 4); if (T - C.t < 4 && C.u !== u) C.n++; else if (C.u !== u || T - C.t >= 4) C.n = 1; C.t = T; C.u = u; C.id = id;
-    const i = COMBO.findIndex(k => k[1] === id && R.some(q => q.id === k[0] && (k[4] || q.u !== u))); R.push({ id, u, t: T });
+    const i = COMBO.findIndex(k => k[1] === id && R.some(q => q.id === k[0] && (k[4] || q.u !== u)));
+    const partner = i < 0 ? null : R.findLast(q => q.id === COMBO[i][0] && (COMBO[i][4] || q.u !== u))?.u;
+    R.push({ id, u, t: T });
+    const bonded = partner && partner !== u && (this.bonds?.[bondKey(u.kind, partner.kind)] || 0) >= 3;
     let v = 1 + Math.min(.2, .05 * (C.n - 1)), d = 2.5; if (C.n > 1) this.qi = Math.min(100, this.qi + 1 + C.n);
-    if (i >= 0) { v += .45; d = { step: 6, firewalk: 5.5, rage: 5, trap: 6, cannon: 3.6 }[id] || 2.8; this.qi = Math.min(100, this.qi + 10); this.combo = { s: COMBO[i][2], t: 0, col: EL[id] }; this.flash = Math.max(this.flash, .2); this.halt(.09); this.shake = Math.max(this.shake, .4); this.sigil(u.x, u.y, 150, '#ffe08a', 1, 4); this.add({ k: 'rays', x: u.x, y: u.y - 55, r: 170, col: EL[id], d: .7 }); Snd.sfx('gong'); buzz(40); this.ev('combo', i); }
+    if (i >= 0) { v += bonded ? .6 : .45; if (bonded) this.name(u, '默契合擊'); d = { step: 6, firewalk: 5.5, rage: 5, trap: 6, cannon: 3.6 }[id] || 2.8; this.qi = Math.min(100, this.qi + 10); this.combo = { s: COMBO[i][2], t: 0, col: EL[id] }; this.flash = Math.max(this.flash, .2); this.halt(.09); this.shake = Math.max(this.shake, .4); this.sigil(u.x, u.y, 150, '#ffe08a', 1, 4); this.add({ k: 'rays', x: u.x, y: u.y - 55, r: 170, col: EL[id], d: .7 }); Snd.sfx('gong'); buzz(40); this.ev('combo', i); }
     if (v > 1) { u.boost = T + d; u.boostV = v; }
   },
   comboNow(u, i) { const id = u.d.sk[i].id; return this.recent && u.sk[i] > 0 && u.cool[i] <= 0 && COMBO.some(k => k[1] === id && this.recent.some(q => q.id === k[0] && this.time - q.t < 4 && (k[4] || q.u !== u))); },

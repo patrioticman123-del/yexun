@@ -25,10 +25,10 @@ Object.assign(EL, { trident: '#ff5a3a', tigerplate: '#ffd060', guardstep: '#ff7a
       }
       return v;
     },
-    cast(u, i, p) {
+    cast(u, i, p, automatic) {
       const id = u.d.sk[i].id;
       if ((id === 'banish' || id === 'trident' || id === 'blastnote') && !this.foes().length) return false;
-      const r = o.cast.call(this, u, i, p);
+      const r = o.cast.call(this, u, i, p, automatic);
       if (r && u.kind === 'suona') {
         const cut = 0.8 + (u.sk[3] || 0) * .2;
         for (const h of this.allies(true)) if (h !== u && h.cool) for (let j = 0; j < 5; j++) h.cool[j] = Math.max(0, h.cool[j] - cut);

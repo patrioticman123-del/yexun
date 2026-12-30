@@ -44,4 +44,8 @@ const FSAY = {
  "muma": "不要走嘛，再坐一圈。",
  "jianjie": "別動。喀嚓一下，就好了。"
 };
-const stageLine = n => { const c = CHAPTERS[n / 3 | 0], i = n / 3 | 0; return (n % 3 ? '' : (i === CHAPTERS.length - 1 ? '終章' : '第' + cn(i) + '章') + '，' + c.name + '。' + c.sub + '。') + '第' + cn(n) + '關，' + STAGES[n].name + '。'; };
+const stageLine = n => {
+  const st = STAGES[n], i = st.ch, c = CHAPTERS[i];
+  if (c.stages) return c.name + '，第' + cn(c.stages.indexOf(n)) + '關，' + st.name + '。';
+  return (n % 3 ? '' : (i === CHAPTERS.length - 1 ? '終章' : '第' + cn(i) + '章') + '，' + c.name + '。' + c.sub + '。') + '第' + cn(n) + '關，' + st.name + '。';
+};
