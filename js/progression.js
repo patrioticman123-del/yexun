@@ -1,16 +1,8 @@
 /* 夜巡錄 — 角色成長與自動技能。各技能繼續使用原本的戰鬥效果。 */
 'use strict';
 
-const SKILL_LEVELS = [
-  [1, 2, 12, 21, 26, 30], [3, 3, 15, 23, 27, 30], [5, 11, 17, 25, 28, 30],
-  [1, 6, 13, 22, 27, 30], [7, 14, 19, 26, 28, 30],
-];
-const SKILL_CLEARS = [
-  [0, 0, 12, 25, 32, 40], [0, 0, 16, 29, 36, 44], [0, 10, 19, 32, 39, 47],
-  [0, 5, 14, 27, 34, 42], [0, 14, 22, 35, 42, 50],
-];
-const skillGate = (i, rank) => ({ lv: SKILL_LEVELS[i][rank - 1], clears: SKILL_CLEARS[i][rank - 1] });
-const startingSkills = lv => SKILL_LEVELS.map(([first], i) => i !== 3 && lv >= first ? 1 : 0);
+const SKILL_UNLOCK_LEVELS = [1, 3, 5, 1, 7];
+const startingSkills = lv => SKILL_UNLOCK_LEVELS.map((first, i) => i !== 3 && lv >= first ? 1 : 0);
 const SKILL_EFFECT_RANK = [0, 1, 2, 3, 4, 4.5, 5];
 const SKILL_MAX = SKILL_EFFECT_RANK.length - 1;
 const effectRank = rank => SKILL_EFFECT_RANK[rank] ?? 0;
@@ -70,7 +62,7 @@ const PASSIVE_TRIGGERS = {
 };
 for (const id of HERO_IDS) {
   const skills = HEROES[id].sk;
-  skills.forEach((k, i) => { k.lv = SKILL_LEVELS[i][0]; });
+  skills.forEach((k, i) => { k.lv = SKILL_UNLOCK_LEVELS[i]; });
   for (const i of [1, 2]) skills[i].auto = PASSIVE_TRIGGERS[skills[i].id];
   TALENTS[id].push(
     [['固本', '自身最大血量 +8%。'], ['磨礪', '自身攻擊 +6%。']],

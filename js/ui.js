@@ -16,11 +16,9 @@ const newHero = lv => {
   const sk = startingSkills(lv), points = pointsAtLevel(lv);
   return { lv, xp: 0, pts: skillPointsAtLevel(lv), ap: points, tp: points, sk, at: [0, 0, 0], talRanks: newTalentRanks(), eq: { w: 0, a: 0 } };
 };
-const clearCount = () => S.stars.filter(Boolean).length;
 const canUpgrade = (h, i) => {
-  if (!h?.pts || h.sk[i] >= SKILL_MAX || (!h.sk[i] && i !== 3)) return false;
-  const gate = skillGate(i, h.sk[i] + 1);
-  return h.lv >= gate.lv && clearCount() >= gate.clears;
+  const rank = h?.sk[i];
+  return h?.pts > 0 && rank < SKILL_MAX && (rank > 0 || (i === 3 && h.lv >= SKILL_UNLOCK_LEVELS[i]));
 };
 const canInvestTalent = (h, i) => !!h?.tp && h.lv >= TAL_LV[i] && sumRanks(h.talRanks[i]) < TALENT_MAX;
 const availableTalents = h => TAL_LV.some((_, i) => canInvestTalent(h, i)) ? h.tp : 0;
@@ -129,9 +127,8 @@ const skillText = (k, rank) => (k.auto ? `被動・${k.auto}自動觸發。 ` : 
 function skillPreview(d, h, i) {
   const rank = h.sk[i], k = d.sk[i];
   if (rank >= SKILL_MAX) return '<p class="nx">技能已達最高階段。</p>';
-  const gate = skillGate(i, rank + 1);
-  if (!rank && i !== 3) return `<p class="nx"><b>角色 ${gate.lv} 級自動習得</b><br>${skillText(k, 1)}</p>`;
-  return `<p class="nx"><b>${rank ? `下一階段・第 ${rank + 1} 階` : '學習條件'}</b>｜角色 ${gate.lv} 級${gate.clears ? `、首通 ${gate.clears} 關（${clearCount()} / ${gate.clears}）` : ''}、1 技能點<br>${skillText(k, rank + 1)}</p>`;
+  if (!rank && i !== 3) return `<p class="nx"><b>角色 ${k.lv} 級自動習得</b><br>${skillText(k, 1)}</p>`;
+  return `<p class="nx"><b>${rank ? `下一階段・第 ${rank + 1} 階` : '學習條件'}</b>｜1 技能點<br>${skillText(k, rank + 1)}</p>`;
 }
 
 /* ---------- 版面：固定高 600，直拿手機時自動轉成橫向 ---------- */
@@ -184,7 +181,7 @@ const UI = {
         <div class="t-utils">
           ${!Guide.isIOS && !Guide.app() ? '<button class="t-ico gold" data-act="qinst">安裝到桌面</button>' : ''}
           ${Guide.canFull() && !Guide.app() ? '<button class="t-ico" data-act="full">全螢幕</button>' : ''}
-          <button class="t-ico" data-act="opts">設定</button>
+          <button class="t-ico t-settings" data-act="opts" aria-label="設定" title="設定"><span aria-hidden="true"></span></button>
         </div>
       </div>
       <div class="t-rail l">
@@ -295,10 +292,9 @@ const UI = {
     if (id) curHero = id; if (tab) curTab = tab; const own = !!S.heroes[curHero], at = STAGES.findIndex(x => x.unlock === curHero) + 1; if (!own && curTab !== 'talent') curTab = 'skill'; const h = S.heroes[curHero] || { ...newHero(1), sk: [0, 0, 0, 0, 0], pts: 0, ap: 0 }, d = HEROES[curHero], s = own ? statsOf(curHero) : heroStats(curHero, h, []), top0 = $('.hl') ? $('.hl').scrollTop : 0, tn = availableTalents(h);
     const tabs = own ? [['skill', '技能', h.pts], ['talent', '天賦', tn], ['attr', '修行', h.ap], ['gear', '裝備', 0]] : [['skill', '技能', 0], ['talent', '天賦', 0]];
     const k = d.sk[curSk], rk = h.sk[curSk];
-    const skillWaiting = own && h.pts && !h.sk.some((_, i) => canUpgrade(h, i));
     const body = {
       skill: () => `<div class="skrow">${ORDER.map(i => `<button class="ski ${i === curSk ? 'on' : ''} ${h.sk[i] || !own ? '' : 'no'}" data-act="sk" data-i="${i}">${ico(skIcon(curHero, i))}<span>${!own || h.lv < d.sk[i].lv ? d.sk[i].lv + ' 級' : h.sk[i] + ' / ' + SKILL_MAX}</span></button>`).join('')}</div>
-        <div class="skd"><div class="top">${ico(skIcon(curHero, curSk), 'lg')}<div><h3>${k.name}</h3><p class="pips">${'<i class="on"></i>'.repeat(rk)}${'<i></i>'.repeat(SKILL_MAX - rk)}</p><small>${curSk === 3 || k.auto ? '被動' : `冷卻 ${k.cd} 秒`}</small></div>${own ? `<button class="btn sm" data-act="up" data-i="${curSk}" ${!canUpgrade(h, curSk) ? 'disabled' : ''}>${rk >= SKILL_MAX ? '已滿級' : rk ? '升級' : curSk === 3 ? '學習' : '等級解鎖'}${h.pts ? `<small>剩 ${h.pts} 點</small>` : ''}</button>` : ''}</div><p>${skillText(k, Math.max(1, rk))}</p>${own ? '' : `<p class="nx">練到滿級：${k.d(effectRank(SKILL_MAX)).replace(/^絕學：/, '')}</p>`}${skillPreview(d, h, curSk)}${skillWaiting ? '<p class="nx">技能點已保留，達到升階條件後即可使用。</p>' : ''}${(SK_ST[k.id] || []).map(q => `<p class="stg"><b style="background:${STATUS[q][1]}">${STATUS[q][0]}</b>${STATUS[q][2]}</p>`).join('')}${own ? `<div style="margin-top:10px;display:flex;align-items:center;gap:10px"><button class="btn ${UI.rq === 'sk' ? '' : 'alt'} sm" data-act="respec_sk">${UI.rq === 'sk' ? '再點確認重置技能' : '重置技能（免費）'}</button><span class="hint" style="padding:0">依目前等級重新分配技能點</span></div>` : ''}</div>`,
+        <div class="skd"><div class="top">${ico(skIcon(curHero, curSk), 'lg')}<div><h3>${k.name}</h3><p class="pips">${'<i class="on"></i>'.repeat(rk)}${'<i></i>'.repeat(SKILL_MAX - rk)}</p><small>${curSk === 3 || k.auto ? '被動' : `冷卻 ${k.cd} 秒`}</small></div>${own ? `<button class="btn sm" data-act="up" data-i="${curSk}" ${!canUpgrade(h, curSk) ? 'disabled' : ''}>${rk >= SKILL_MAX ? '已滿級' : rk ? '升級' : curSk === 3 ? '學習' : '等級解鎖'}${h.pts ? `<small>剩 ${h.pts} 點</small>` : ''}</button>` : ''}</div><p>${skillText(k, Math.max(1, rk))}</p>${own ? '' : `<p class="nx">練到滿級：${k.d(effectRank(SKILL_MAX)).replace(/^絕學：/, '')}</p>`}${skillPreview(d, h, curSk)}${(SK_ST[k.id] || []).map(q => `<p class="stg"><b style="background:${STATUS[q][1]}">${STATUS[q][0]}</b>${STATUS[q][2]}</p>`).join('')}${own ? `<div style="margin-top:10px;display:flex;align-items:center;gap:10px"><button class="btn ${UI.rq === 'sk' ? '' : 'alt'} sm" data-act="respec_sk">${UI.rq === 'sk' ? '再點確認重置技能' : '重置技能（免費）'}</button><span class="hint" style="padding:0">依目前等級重新分配技能點</span></div>` : ''}</div>`,
       talent: () => `<p class="hint">剩 <b>${own ? h.tp : 0}</b> 點。每層兩邊都可加點，合計最多 ${TALENT_MAX} 點。額外召喚等不可分割的效果依投入點數提高發動機率。</p>` + TALENTS[curHero].map((tier, i) => {
         const ranks = h.talRanks[i], blocked = !own || !canInvestTalent(h, i);
         return `<div class="tl"><b>${TAL_LV[i]}級<br><small>${sumRanks(ranks)}/${TALENT_MAX}</small></b>${tier.map((option, j) => {
