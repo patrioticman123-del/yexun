@@ -21,6 +21,9 @@ const allocatedSkills = h => {
   const base = startingSkills(h.lv);
   return h.sk.reduce((total, rank, i) => total + Math.max(0, rank - base[i]), 0);
 };
+// 1 級的技能點已用於自動習得的第一招。
+const skillPointsAtLevel = lv => Math.max(0, lv - 1);
+const unspentSkillPoints = h => Math.max(0, skillPointsAtLevel(h.lv) - allocatedSkills(h));
 function migrateAttributes(legacy) {
   const total = sumRanks(legacy);
   if (total * 3 <= ATTR_MAX) return legacy.map(n => n * 3);
