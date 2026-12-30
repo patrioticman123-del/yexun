@@ -4,7 +4,13 @@ const VOICE = {}; // 由 voicedata.js 填入：{ 角色: { 句子編號: [起點
 const Vo = (() => {
   const LOCAL = location.protocol === 'file:'; let el = null, tm = 0; const packs = {}, packKeys = [], G = 1.5; let src = null, sGain = null, gain = null, id = 0, until = 0, loading = 0, bus = null, busAc = null;
   const key = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
-  const has = (who, t) => VOICE[who] && VOICE[who][key(t)];
+  // 51 版把國語補錄接在原有台語音檔後面。這兩位角色的字幕照常顯示。
+  const mandarinAppend = { jiang: [1132560, 1690182], po: [2062512, 2787147] };
+  const has = (who, t) => {
+    const clip = VOICE[who]?.[key(t)];
+    const range = mandarinAppend[who];
+    return clip && (!range || clip[0] < range[0] || clip[0] >= range[1]) ? clip : undefined;
+  };
   const load = who => {
     if (packs[who]) { const i = packKeys.indexOf(who); if (i >= 0) { packKeys.splice(i, 1); packKeys.push(who); } return packs[who]; }
     while (packKeys.length >= 6) delete packs[packKeys.shift()];

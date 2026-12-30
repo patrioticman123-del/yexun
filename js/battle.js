@@ -65,7 +65,20 @@ class Battle {
     if (v > 0 && !quiet) for (const f of this.foes()) f.threat.set(src, (f.threat.get(src) || 0) + v * .22);
   }
   kill(u, src) {
-    if (u.dead) return; u.dead = true; u.hp = 0; u.tgt = u.order = null; u.b = {}; u.fall = 0; u.dot = null;
+    if (u.dead) return;
+    if (u.d && u.kind === 'vamp' && u.sk[2] && !u.bloodRevived && this.state === 'fight') {
+      u.bloodRevived = true;
+      u.hp = u.max * (.25 + .05 * u.sk[2] + (u.tal[2] === 2 ? .1 : 0));
+      this.cleanse(u);
+      u.b.stun = u.b.seal = u.b.sleep = 0;
+      u.b.guard = 2;
+      this.name(u, '血月重生');
+      this.ring(u.x, u.y, 130, '#ff3a4a', .8);
+      this.ev('revive', u);
+      if (this.foes().length) this.cast(u, 2, u, true);
+      return;
+    }
+    u.dead = true; u.hp = 0; u.tgt = u.order = null; u.b = {}; u.fall = 0; u.dot = null;
     if (u.kind === 'decoy') this.pop(u); if (u.f && u.f.rise && !u.risen && src) { u.risen = true; u.dead = false; u.hp = 1; u.b = { sleep: 2, air: 2 }; u.dot = null; this.smokes(u.x, u.y, 6, '#b8d8d0'); this.after(2, () => { if (u.gone) return; u.hp = Math.round(u.max * .4); u.b.air = 0; this.name(u, '還沒叫到我'); this.ring(u.x, u.y, 60, '#b8f0e0'); }); return; }
     if (u.d) { this.falls++; this.slowT = .5; buzz(80); Snd.sfx('down'); this.ev('fall', u); if (this.drag && this.drag.u === u) this.drag = null; if (!this.allies(true).length) this.end(false); return; }
     this.puff(u.x, u.y - 30 * u.size, u.side === 'foe' ? '#b9a0e0' : '#f6cf4d', u.boss ? 40 : 8); u.gone = true; if (u.side === 'foe') { const fa = this.heroes.find(h => h.kind === 'fa' && !h.dead); if (fa && ++this.souls >= 4) { this.souls = 0; const m = this.summon(fa, 'camp', 9, .6, u.x, u.y, { hp: 3.6, atk: .6, spd: 150, cd: 1 }); this.pillar(m.x, m.y, 40, '#8affea', .6); this.name(m, '收兵'); } this.add({ k: 'soul', kind: u.kind, x: u.x, y: u.y, h: this.high(u), face: u.face, d: u.boss ? 1.6 : .7 }); this.smokes(u.x, u.y - 20, u.boss ? 14 : 4, '#6a5a8a'); this.qi = Math.min(100, this.qi + (u.elite ? 7 : 3)); if (!this.foes().length && this.time > 1) this.slowT = u.boss ? 1.1 : .35; }
@@ -110,9 +123,9 @@ class Battle {
   /* ---------- 技能 ---------- */
   aim(u, i) { return ['shackle', 'smoke', 'thunder', 'freeze', 'trap', 'leap', 'rope', 'dash', 'decoy', 'cannon', 'feast', 'sunshot', 'firewalk', 'kingship'].includes(u.d.sk[i].id); }
   aimR(u, i) { const T = (n, o) => u.tal[n] === o, id = u.d.sk[i].id, m = (id === 'shackle' && T(1, 1)) || (id === 'freeze' && T(1, 2)) ? 1.4 : id === 'smoke' && T(1, 2) ? 1.35 : 1; return m * { shackle: 100, smoke: 130, thunder: 118, freeze: 110, trap: 85, leap: 105, rope: 165, dash: 50, decoy: 150, cannon: 165, feast: 150, sunshot: 62, firewalk: 56, kingship: 95 }[id] || 0; }
-  ready(u, i) { return !u.dead && u.sk[i] > 0 && u.cool[i] <= 0 && !(u.b.stun > 0) && !(u.b.air > 0) && this.state === 'fight'; }
-  cast(u, i, p) {
-    if (i === 3 || !this.ready(u, i)) return false; const T = (n, o) => u.tal[n] === o, k = u.d.sk[i], r = u.sk[i], A = u.atk, R = this.aimR(u, i);
+  ready(u, i) { return !u.dead && u.sk[i] > 0 && u.cool[i] <= 0 && !(u.b.stun > 0 || u.b.seal > 0 || u.b.sleep > 0 || u.b.air > 0 || u.charm > 0) && this.state === 'fight'; }
+  cast(u, i, p, automatic = false) {
+    if (i === 3 || (u.d.sk[i].auto && !automatic) || !this.ready(u, i)) return false; const T = (n, o) => u.tal[n] === o, k = u.d.sk[i], r = u.sk[i], A = u.atk, R = this.aimR(u, i);
     if (!p && this.aim(u, i)) {
       if (k.id === 'smoke' || k.id === 'feast') { const w = this.allies(true).sort((a, b) => a.hp / a.max - b.hp / b.max)[0]; p = { x: w.x, y: w.y }; }
       else if (k.id === 'decoy') p = { x: u.x + u.face * 90, y: u.y };
@@ -122,7 +135,10 @@ class Battle {
     if (p) { p = { x: clamp(p.x, 20, this.W - 20), y: clamp(p.y, TOP, BOT) }; if (p.x !== u.x) u.face = p.x > u.x ? 1 : -1; }
     if (['taunt', 'step', 'spin', 'storm'].includes(k.id) === false && ['edict', 'volley', 'skylamp', 'goldlight', 'storm', 'spin'].includes(k.id) && !this.foes().length) return false;
     if ((k.id === 'storm' && !this.inR('foe', u, 240).length) || (k.id === 'spin' && !this.inR('foe', u, 105).length)) { const f = this.near(this.foes(), u); if (!f || f.x < 0 || f.x > this.W) return false; for (let q = 0; q < 4; q++) this.add({ k: 'ghost', kind: u.kind, x: u.x + (f.x - u.x) * q / 4, y: u.y + (f.y - u.y) * q / 4, h: this.high(u), face: f.x > u.x ? 1 : -1, f: 1, col: EL[k.id], d: .2 + q * .06 }); u.x = clamp(f.x - (f.x > u.x ? 1 : -1) * 62, 30, this.W - 30); u.y = f.y; u.order = null; u.tgt = f; } // 太遠就先突進
-    u.cool[i] = k.cd * (1 - u.cdr) * ((k.id === 'revive' && T(2, 1)) ? .6 : (k.id === 'edict' && T(2, 1)) ? .65 : 1); u.castT = .55; this.link(u, k.id); this.qi = Math.min(100, this.qi + 1.5); this.flair(k.id, u, p, R); if (i === 4) { const y = CRY[u.kind][1]; if (this.onEvent) Vo.play(u.kind, y, true); } Snd.sfx('skill');
+    u.cool[i] = k.cd * (1 - u.cdr) * ((k.id === 'revive' && T(2, 1)) ? .6 : (k.id === 'edict' && T(2, 1)) ? .65 : 1);
+    if ((k.auto && u.tal[4] === 1) || (i === 0 && u.tal[4] === 2)) u.cool[i] *= .88;
+    if (i === 4 && u.tal[5] === 1) u.cool[i] *= .85;
+    u.castT = .55; this.link(u, k.id); this.qi = Math.min(100, this.qi + 1.5); this.flair(k.id, u, p, R); if (i === 4) { const y = CRY[u.kind][1]; if (this.onEvent) Vo.play(u.kind, y, true); } Snd.sfx('skill');
     const F = {
       taunt: () => { this.ring(u.x, u.y, 270, '#f0b74a'); this.shieldUp(u, (70 + r * 35 + u.lv * 6) * (T(0, 2) ? 1.6 : 1)); for (const f of this.inR('foe', u, 270)) { f.b.taunt = 4; f.tauntBy = u; if (T(0, 1)) f.b.weak = 5; f.tgt = u; f.threat.set(u, (f.threat.get(u) || 0) + 60 + A * 4); } },
       shackle: () => { this.ring(p.x, p.y, R, '#e8b23c'); Snd.sfx('slam'); this.puff(p.x, p.y, '#e8b23c', 14); for (const f of this.inR('foe', p, R)) { this.add({ k: 'chain', x: p.x, y: p.y, u: f, d: .7 }); this.add({ k: 'cangue', u: f, d: 1.5 }); this.hit(u, f, A * 1.4 * (T(1, 2) ? 2 : 1)); this.stun(f, 1.4 + r * .2); } },
@@ -197,6 +213,60 @@ class Battle {
   }
   end(win) { if (this.state !== 'fight') return; this.state = win ? 'win' : 'lose'; this.drag = null; this.after(win ? 1.5 : 1.8, () => this.ev('end', win)); Snd.music(null); Snd.sfx(win ? 'win' : 'lose'); }
 
+  automaticSkill(u) {
+    if (u.castT > 0 || u.order || u.charm > 0 || (u.autoAt || 0) > this.time) return;
+    u.autoAt = this.time + .22;
+    if (![0, 1, 2, 4].some(i => (i === 1 || i === 2 || this.auto) && this.ready(u, i))) return;
+    const foes = this.foes().filter(f => f.x >= 0 && f.x <= this.W);
+    const team = this.allies(true);
+    const health = h => h.hp / h.max;
+    const wounded = team.reduce((a, h) => health(h) < health(a) ? h : a, u);
+    const other = team.filter(h => h !== u).sort((a, b) => health(a) - health(b))[0];
+    const near = this.near(foes, u);
+    const big = foes.some(f => f.boss || f.elite);
+    const engaged = near && dist(near, u) < 320;
+    const casting = foes.find(f => f.cast || f.brk);
+    const crowded = (r, n) => foes.find(f => this.inR('foe', f, r).length >= n);
+    for (const i of [2, 1, 4, 0]) {
+      if (!this.ready(u, i) || (!u.d.sk[i].auto && !this.auto)) continue;
+      const id = u.d.sk[i].id;
+      let use = false, target;
+      switch (id) {
+        case 'shackle': case 'trap': target = crowded(id === 'trap' ? 36 : 100, 2); use = !!target; break;
+        case 'step': use = engaged && health(u) < .45; break;
+        case 'smoke': use = engaged && health(wounded) < .7; target = wounded; break;
+        case 'revive': use = this.heroes.some(h => h.dead); break;
+        case 'freeze': use = !!near && dist(u, near) < 180; target = near; break;
+        case 'edict': case 'pumpk': case 'paperhorse': use = foes.length >= 3 || foes.some(f => f.boss); break;
+        case 'leopard': case 'camp': use = big; break;
+        case 'spin': use = this.inR('foe', u, 105).length >= 2; break;
+        case 'leap': use = engaged && u.b.rage > 0; break;
+        case 'horn': case 'festtune': use = !!engaged; break;
+        case 'decoy': use = engaged && health(wounded) < .6; target = wounded; break;
+        case 'storm': use = this.inR('foe', u, 240).length >= 3; break;
+        case 'nail': target = casting; use = !!target; break;
+        case 'sanct': use = team.some(h => health(h) < .65 && dist(u, h) < 165); break;
+        case 'bshield': use = health(u) > .25 && health(u) < .65; break;
+        case 'corpse': target = this.units.find(h => h.kind === 'kulou' && !h.dead && this.inR('foe', h, 95).length); use = !!target; break;
+        case 'tigerplate': use = health(u) < .65 && this.inR('foe', u, 120).length > 0; break;
+        case 'guardstep': use = other && health(other) < .45; break;
+        case 'requiem': use = foes.length >= 4; break;
+        case 'paperhouse': use = team.filter(h => health(h) < .7).length >= 2; break;
+        case 'herbsteam':
+          target = foes.find(f => this.inR('foe', f, 135).reduce((n, g) => n + (g.psn?.n || 0), 0) >= 3);
+          use = !!target && health(wounded) < .85;
+          break;
+        case 'bloodlet': use = team.some(h => health(h) < .45 || h.psn?.n || h.b.stun > 0 || h.b.seal > 0 || h.b.sleep > 0); break;
+        case 'timeslow': target = (casting?.boss && casting) || crowded(135, 2); use = !!target; break;
+        case 'springpad': use = health(wounded) < .4; break;
+        case 'mslash': break; // 致命傷時由 kill() 觸發
+        case 'tea': case 'feast': use = health(wounded) < .72; break;
+        default: use = engaged && (i === 0 || big || foes.length >= 3);
+      }
+      if (use && this.cast(u, i, target, true)) break;
+    }
+  }
+
   /* ---------- 每幀更新 ---------- */
   step(dt) {
     if (this.cut && (this.cut.t += dt) >= this.cut.d) this.cut = null;
@@ -243,6 +313,7 @@ class Battle {
     if (u.busy > 0) { if ((u.busy -= dt) <= 0) u.cast = null; return; }
     u.next -= dt * (1 + u.haste + (u.b.rage > 0 ? u.rageV : 0) + (u.b.drum > 0 ? .2 : 0) + (u.b.wheel > 0 ? .4 : 0) + (u.kind === 'ji' && u.d ? (1 - u.hp / u.max) * .6 : 0)) * (u.b.slow > 0 ? .75 : 1);
     if (this.state !== 'fight') return;
+    if (u.d) this.automaticSkill(u);
     u.side === 'foe' ? this.brainFoe(u, dt) : this.brainHero(u, dt);
   }
   go(u, x, y, dt) { if (u.b.root > 0) return false; const dx = x - u.x, dy = y - u.y, q = Math.hypot(dx, dy); if (q < 3) return true; const v = u.spd * (u.b.slow > 0 ? .5 : 1) * (u.b.rage > 0 ? 1.15 : 1) * (u.b.wheel > 0 ? 1.3 : 1) * dt; if (Math.abs(dx) > 8) u.face = dx > 0 ? 1 : -1; u.walk = true; if (q <= v) { u.x = x; u.y = y; return true; } u.x += dx / q * v; u.y += dy / q * v; return false; }

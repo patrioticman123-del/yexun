@@ -7,7 +7,7 @@ Object.assign(EL, { holywater: '#ffe9a0', nail: '#e8f0ff', sanct: '#ffe08a', jud
   Object.assign(B0, {
     aim(u, i) { return !!AIM[u.d.sk[i].id] || o.aim.call(this, u, i); },
     aimR(u, i) { const id = u.d.sk[i].id, T = (n, k) => u.tal[n] === k; if (!AIM[id]) return o.aimR.call(this, u, i); return AIM[id] * ((id === 'nail' && T(1, 1)) || (id === 'pumpk' && T(2, 1)) ? 1.4 : id === 'corpse' && T(1, 2) ? 1.35 : 1); },
-    cast(u, i, p) { const id = u.d.sk[i].id; if ((id === 'grip' || id === 'judge' || id === 'army' || id === 'bmoon') && !this.foes().length) return false; const s = u.soul || 0; if (u.kind === 'witch') u.soulK = 1 + .09 * s; const r = o.cast.call(this, u, i, p); if (r && u.kind === 'witch') u.soul = 0; if (r && id === 'mslash' && u.tal[2] === 2) u.cool[i] *= .7; return r; },
+    cast(u, i, p, automatic) { const id = u.d.sk[i].id; if ((id === 'grip' || id === 'judge' || id === 'army' || id === 'bmoon') && !this.foes().length) return false; const s = u.soul || 0; if (u.kind === 'witch') u.soulK = 1 + .09 * s; const r = o.cast.call(this, u, i, p, automatic); if (r && u.kind === 'witch') u.soul = 0; return r; },
     hit(src, u, a, q = {}) {
       const v = o.hit.call(this, src, u, a, q); if (!v || !src || !src.d) return v;
       if (src.kind === 'priest' && !q.quiet) { const w = this.allies(true).sort((x, y) => x.hp / x.max - y.hp / y.max)[0]; if (w && w.hp < w.max) { this.mend(src, w, v * .45 * src.heal, true); this.v('star', w.x, w.y - 60, 24, { d: .3, col: '#ffe9a0', opt: 1 }); } }
