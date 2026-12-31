@@ -2,20 +2,22 @@
 'use strict';
 
 const SKILL_UNLOCK_LEVELS = [1, 3, 5, 1, 7];
-const startingSkills = lv => SKILL_UNLOCK_LEVELS.map((first, i) => i !== 3 && lv >= first ? 1 : 0);
+const startingSkills = () => [1, 0, 0, 0, 0];
+const formerFreeSkills = lv => SKILL_UNLOCK_LEVELS.map((first, i) => i !== 3 && lv >= first ? 1 : 0);
 const SKILL_EFFECT_RANK = [0, 1, 2, 3, 4, 4.5, 5];
 const SKILL_MAX = SKILL_EFFECT_RANK.length - 1;
 const effectRank = rank => SKILL_EFFECT_RANK[rank] ?? 0;
 const pointsAtLevel = lv => lv;
 const TALENT_MAX = 5;
 const sumRanks = ranks => ranks.reduce((total, n) => total + n, 0);
-const allocatedSkills = h => {
-  const base = startingSkills(h.lv);
-  return h.sk.reduce((total, rank, i) => total + Math.max(0, rank - base[i]), 0);
-};
-// 1 級的技能點已用於自動習得的第一招。
-const skillPointsAtLevel = lv => Math.max(0, lv - 1);
-const unspentSkillPoints = h => Math.max(0, skillPointsAtLevel(h.lv) - allocatedSkills(h));
+const unspentSkillPoints = h => Math.max(0, pointsAtLevel(h.lv) - sumRanks(h.sk));
+function migrateSkillRanks(h) {
+  // 保留玩家用點數點過的階數，扣掉舊版在 3、5、7 級額外送的階數。
+  const free = formerFreeSkills(h.lv);
+  const ranks = h.sk.map((rank, i) => i === 0 ? Math.max(1, rank) : Math.max(0, rank - free[i]));
+  // 更早版本的成長換算可能留下超出等級預算的配點。
+  return sumRanks(ranks) <= pointsAtLevel(h.lv) ? ranks : startingSkills();
+}
 function migrateAttributes(legacy) {
   const total = sumRanks(legacy);
   if (total * 3 <= ATTR_MAX) return legacy.map(n => n * 3);
@@ -36,12 +38,26 @@ function migrateTalentRanks(choices, ranks) {
 const talentProc = power => power >= 1 || (power > 0 && Math.random() < power);
 const scaledCount = n => Math.floor(n) + Number(talentProc(n % 1));
 
-const RECRUIT_STAGES = { ji: 6, fa: 13, xi: 20, priest: 27, vamp: 34, witch: 41 };
-for (const st of STAGES) if (Object.hasOwn(RECRUIT_STAGES, st.unlock)) delete st.unlock;
-for (const [id, n] of Object.entries(RECRUIT_STAGES)) STAGES[n - 1].unlock = id;
+const RECRUIT_STAGES = {};
 STAGES.forEach((st, i) => {
-  if (st.unlock) HEROES[st.unlock].recruitBonus = .02 + .06 * (i + 1) / 75;
+  if (!st.unlock) return;
+  RECRUIT_STAGES[st.unlock] = i;
+  HEROES[st.unlock].recruitBonus = .02 + .06 * (i + 1) / STAGES.length;
 });
+
+const RECRUIT_LINES = {
+  ji: ['n', '虎姑婆的門闔上了。乩童提起燈，跟上小隊，說這趟夜路他想走到底。'],
+  fa: ['n', '林投樹下，法師吹響龍角，送等船的人最後一程。曲子吹完，他把龍角背好，跟上夜巡小隊。'],
+  xi: ['n', '蛇郎的花園重歸安靜。布袋戲師收起戲偶，說這齣戲還沒演完，他要跟大家走到最後。'],
+  priest: ['n', '無頭騎士終於找回自己的名字。教堂鐘聲響起，驅魔神父提著銀十字，陪小隊繼續往前。'],
+  vamp: ['n', '伯爵送客人走到門口。血裔騎士向父親揮揮手，跨過門檻，跟著小隊走進晨光。'],
+  witch: ['n', '狼王的孩子都回來了。亡靈女巫拍掉骨骨身上的雪，帶著它一起追上小隊。'],
+  suona: ['n', '百鳥朝鳳吹完了。嗩吶師收好金嗩吶，約大家吃完早餐，再一起走下一段夜路。'],
+  guan: ['n', '城隍夜審落幕。官將首收起虎牌，走到小隊最前頭，替大家開路。'],
+  zhizha: ['n', '街上的傘都闔上了。紙紮師把一匹紙馬放進竹簍，帶著它和小隊一起離開府城。'],
+  plague: ['n', '鏡子裡透進一線晨光。瘟疫醫者收起藥箱，說下一趟也由他替大家照料傷口。'],
+  tinker: ['n', '最後一聲掌聲落下。發條技師把懷錶上緊，跟著小隊走出歌劇院。'],
+};
 
 const PASSIVE_TRIGGERS = {
   shackle: '兩隻妖怪靠近時', step: '自己血量低於 45%',

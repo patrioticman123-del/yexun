@@ -42,7 +42,7 @@ const Art = (() => {
   const more = L => L.flatMap(k => [k, ...(SUMMON[k] || []), ...(FOES[k] && FOES[k].sum ? [FOES[k].sum[0]].flat() : [])]), BASE = () => [...(typeof VFX === 'undefined' ? [] : VFX).map(k => 'v_' + k), ...PROPS.map(k => 'q_' + k), ...SPRS];
   const stage = (n, party) => [...more([...party, ...(STAGES[n] ? STAGES[n].waves.flat().map(w => w[0]) : [])]), ...(STAGES[n] ? ['bg-' + CHAPTERS[STAGES[n].ch].bg] : []), ...BASE()];
   const tale = id => (STORY[id] || []).flatMap(s => ['bg-' + s.bg, ...s.act.map(a => a[0]), ...(s.lamp ? ['q_lamp'] : [])]);
-  const join = id => ['bg-' + JOIN[id].bg, 'hero-' + id, ...more([id]), 'moxin', 'shui', 'she', ...BASE()];
+  const join = id => ['bg-' + joinBackground(id), 'hero-' + id, ...more([id]), 'moxin', 'shui', 'she', ...BASE()];
   /* 缺圖就先擋一下，補齊再進去；都有了就直接進。太久（網路很差）也放行，圖到了會自己出現 */
   function gate(L, go) {
     const m = miss(L); if (!m.length) return go(); if (!el) { el = document.createElement('div'); el.id = 'wait'; stage0().appendChild(el); }

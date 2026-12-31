@@ -13,17 +13,22 @@ const LEVELS = [
   { name: '困難', hp: 1.12, atk: 1.06, pay: 1.45, d: '需要走位閃紅圈或抓技能時機，經驗/錢 +45%、藍裝與開光率大升。' },
 ];
 const newHero = lv => {
-  const sk = startingSkills(lv), points = pointsAtLevel(lv);
-  return { lv, xp: 0, pts: skillPointsAtLevel(lv), ap: points, tp: points, sk, at: [0, 0, 0], talRanks: newTalentRanks(), eq: { w: 0, a: 0 } };
+  const sk = startingSkills(), points = pointsAtLevel(lv);
+  return { lv, xp: 0, pts: unspentSkillPoints({ lv, sk }), ap: points, tp: points, sk, at: [0, 0, 0], talRanks: newTalentRanks(), eq: { w: 0, a: 0 } };
 };
 const canUpgrade = (h, i) => {
   const rank = h?.sk[i];
-  return h?.pts > 0 && rank < SKILL_MAX && (rank > 0 || (i === 3 && h.lv >= SKILL_UNLOCK_LEVELS[i]));
+  return h?.pts > 0 && rank < SKILL_MAX && h.lv >= SKILL_UNLOCK_LEVELS[i];
 };
 const canInvestTalent = (h, i) => !!h?.tp && h.lv >= TAL_LV[i] && sumRanks(h.talRanks[i]) < TALENT_MAX;
 const availableTalents = h => TAL_LV.some((_, i) => canInvestTalent(h, i)) ? h.tp : 0;
 const todo = h => (h.sk.some((_, i) => canUpgrade(h, i)) ? h.pts : 0) + h.ap + availableTalents(h);
-const fresh = () => ({ v: 1, growth: 4, gold: 120, heroes: Object.fromEntries(START_HEROES.map(i => [i, newHero(1)])), party: [...START_HEROES], stars: [], items: [], shop: [], nid: 1, seen: {}, sfx: true, music: true, voice: true, tut: 0, best: 0, said: {}, oldGods: [], speed: 1, hard: [], day: {}, ach: {}, cnt: {}, chest: {}, tale: {}, god: 'huye', diff: 1, buzz: true, cutin: false, map2: 1 });
+const pointBadge = h => {
+  const total = todo(h);
+  const label = `待分配合計 ${total} 點（技能 ${h.pts}・天賦 ${availableTalents(h)}・修行 ${h.ap}）`;
+  return total ? `<span class="dotn" title="${label}"><span class="point-label">${label}</span><span aria-hidden="true">${total}</span></span>` : '';
+};
+const fresh = () => ({ v: 1, growth: 5, gold: 120, heroes: Object.fromEntries(START_HEROES.map(i => [i, newHero(1)])), party: [...START_HEROES], stars: [], items: [], shop: [], nid: 1, seen: {}, sfx: true, music: true, voice: true, tut: 0, best: 0, said: {}, oldGods: [], speed: 1, hard: [], day: {}, ach: {}, cnt: {}, chest: {}, tale: {}, god: 'huye', diff: 1, buzz: true, cutin: false, map2: 1 });
 let S = fresh();
 const peek = i => { try { const j = JSON.parse(LS.get(SLOT(i))); return j && j.v === 1 && j.heroes ? j : null; } catch (e) { return null; } };
 function loadSave() {
@@ -45,7 +50,7 @@ function loadSave() {
       h.lv = Math.min(h.lv, MAX_LV);
       h.xp = h.lv === MAX_LV ? 0 : Math.min(h.xp || 0, xpNeed(h.lv) - 1);
       const points = pointsAtLevel(h.lv);
-      h.sk = startingSkills(h.lv).map((rank, i) => {
+      h.sk = formerFreeSkills(h.lv).map((rank, i) => {
         const old = h.sk[i] || 0;
         return Math.max(rank, old >= 5 ? SKILL_MAX : old);
       });
@@ -61,12 +66,21 @@ function loadSave() {
     }
     S.growth = 4;
   }
+  if (S.growth < 5) {
+    for (const h of Object.values(S.heroes)) h.sk = migrateSkillRanks(h);
+    S.growth = 5;
+  }
   for (const h of Object.values(S.heroes)) h.pts = unspentSkillPoints(h);
   if (!S.map2) { if (S.stars.length > 9) { const a = S.stars; S.stars = a.slice(0, 9); [9, 10, 11].forEach(i => { if (a[i]) for (let k = 9; k <= i + 6; k++) S.stars[k] = S.stars[k] || (k >= 15 ? a[k - 6] : 1); }); } S.map2 = 1; for (const k in S.said) if (k !== 'intro') delete S.said[k]; }
 }
 loadSave();
 let saveBad = false; const save = () => { if (S.cheat) S.gold = 9999999; S.ts = Date.now(); if (!LS.set(KEY, JSON.stringify(S)) && !saveBad) { saveBad = true; toast('瀏覽器不讓遊戲存檔，請關掉無痕模式'); } };
 const SIDE_CH = 15, SIDE_N = SIDE_CH * 3;
+const canRecruit = (n, hard) => n < SIDE_N || hard || S.diff >= 1;
+function recruitHint(id) {
+  const n = RECRUIT_STAGES[id], st = STAGES[n];
+  return n < SIDE_N ? `擊敗第 ${n + 1} 關「${st.name}」的魔王後加入` : `擊敗番外「${st.name}」的魔王後加入（普通以上）`;
+}
 const SIDE_AFTER = [4, 10, 16, 23, 30, 38];
 const TALL_FACE = new Set(['jiang', 'guan', 'dao', 'witch', 'tinker']);
 const faceCls = k => ({ jiang: 'f-jiang', guan: 'f-guan', po: 'f-po', dao: 'f-dao', ji: 'f-ji', suona: 'f-suona', witch: 'f-tall', tinker: 'f-tinker' }[k] || '');
@@ -127,8 +141,8 @@ const skillText = (k, rank) => (k.auto ? `被動・${k.auto}自動觸發。 ` : 
 function skillPreview(d, h, i) {
   const rank = h.sk[i], k = d.sk[i];
   if (rank >= SKILL_MAX) return '<p class="nx">技能已達最高階段。</p>';
-  if (!rank && i !== 3) return `<p class="nx"><b>角色 ${k.lv} 級自動習得</b><br>${skillText(k, 1)}</p>`;
-  return `<p class="nx"><b>${rank ? `下一階段・第 ${rank + 1} 階` : '學習條件'}</b>｜1 技能點<br>${skillText(k, rank + 1)}</p>`;
+  const requirement = rank ? `下一階段・第 ${rank + 1} 階` : `學習條件・角色 ${k.lv} 級`;
+  return `<p class="nx"><b>${requirement}</b>｜1 技能點<br>${skillText(k, rank + 1)}</p>`;
 }
 
 /* ---------- 版面：固定高 600，直拿手機時自動轉成橫向 ---------- */
@@ -213,7 +227,7 @@ const UI = {
     const o = opened(), MAIN_CHS = CHAPTERS.slice(0, SIDE_CH), pos = [[120, 316], [345, 222], [566, 306]], rd = HERO_IDS.some(h => S.heroes[h] && todo(S.heroes[h])), tk = HERO_IDS.some(h => talesReady(h));
     show('map', `<div class="bar0"><button class="btn sm alt" data-act="title">封面</button><h2>夜巡路線</h2><span class="coin"><img src="ui/coin.webp" alt="香火錢">${S.gold}</span><button class="btn sm alt" data-act="side">番外</button><button class="btn sm ${rd ? 'dot' : ''}" data-act="team">隊伍</button><button class="btn sm" data-act="shop">市集</button><button class="btn sm ${Merit.any() ? 'dot' : ''}" data-act="merit">功德</button><button class="btn sm ${tk ? 'dot' : ''}" data-act="tales">夜話</button><button class="btn sm" data-act="codex">圖鑑</button></div>
       <div id="map">${MAIN_CHS.map((c, ci) => `<section class="chap ${o < ci * 3 ? 'lock' : ''}" data-ci="${ci}" style="background-image:linear-gradient(rgba(8,6,24,.5),rgba(8,6,24,0) 40%,rgba(8,6,24,.55))" data-bg="${chapBg(c.bg)}"><header><h3>${ci === MAIN_CHS.length - 1 ? '終章' : '第' + cn(ci) + '章'}　${c.name}</h3><p>${o < ci * 3 ? `通過第${cn(ci * 3 - 1)}關後開放` : c.sub}</p></header>${o > ci * 3 ? (q => `<button class="chest ${q.a || q.b ? 'on' : ''} ${q.all ? 'got' : ''}" data-act="chest" data-i="${ci}">香火箱<b>★ ${q.n} / 9</b></button>`)(Merit.chest(ci)) : ''}<svg viewBox="0 14 690 520"><path d="M0 ${ci ? 372 : 384} Q60 378 120 376 T345 284 T566 378 T690 372" fill="none" stroke="#2a1008" stroke-width="13" stroke-linecap="round" opacity=".55"/><path d="M0 ${ci ? 372 : 384} Q60 378 120 376 T345 284 T566 378 T690 372" fill="none" stroke="#ffd98a" stroke-width="6" stroke-dasharray="2 17" stroke-linecap="round"/></svg>
-        ${[0, 1, 2].map(i => { const n = ci * 3 + i, st = STAGES[n], fl = st.waves.flat(), b = i === 2, k = st.icon || (b ? fl.find(w => FOES[w[0]].boss)[0] : (fl.filter(w => w[2]).pop() || fl[fl.length - 1])[0]); return `<button class="node ${b ? 'boss' : ''} ${n === o ? 'now' : ''}" style="left:${pos[i][0]}px;top:${pos[i][1]}px" data-act="stage" data-n="${n}" ${n > o ? 'data-lock' : ''}><span class="lan">${img(k)}</span><small>${cn(n)}　${st.name}</small><span class="stars">${S.stars[n] ? starStr(S.stars[n]) : ''}${S.hard[n] ? '<em>厲</em>' : ''}</span></button>`; }).join('')}</section>`).join('')}
+        ${[0, 1, 2].map(i => { const n = ci * 3 + i, st = STAGES[n], fl = st.waves.flat(), b = i === 2, k = st.icon || (b ? fl.find(w => FOES[w[0]].boss)[0] : (fl.filter(w => w[2]).pop() || fl[fl.length - 1])[0]); return `<button class="node ${b ? 'boss' : ''} ${n === o ? 'now' : ''}" style="left:${pos[i][0]}px;top:${pos[i][1]}px" data-act="stage" data-n="${n}" ${n > o ? 'data-lock' : ''}><span class="lan">${img(k)}</span><small>${cn(n)}　${st.name}</small>${st.unlock && !S.heroes[st.unlock] ? `<span class="ul-tag">+${HEROES[st.unlock].name}</span>` : ''}<span class="stars">${S.stars[n] ? starStr(S.stars[n]) : ''}${S.hard[n] ? '<em>厲</em>' : ''}</span></button>`; }).join('')}</section>`).join('')}
       </div>
       <nav id="mnav"><button data-act="mapgo" data-d="-1" aria-label="往前看">‹</button>${MAIN_CHS.map((c, i) => `<i class="${o < i * 3 ? 'lk' : ''}" data-act="mapto" data-i="${i}"></i>`).join('')}<button data-act="mapgo" data-d="1" aria-label="往後看">›</button></nav>`);
     const targetCi = (ci !== undefined && ci !== null && !Number.isNaN(+ci)) ? clamp(+ci, 0, MAIN_CHS.length - 1) : (Math.min(o, SIDE_N - 1) / 3 | 0); const M = $('#map'); M.scrollLeft = targetCi * 690; mapDots(); M.addEventListener('scroll', mapDots, { passive: true });
@@ -282,19 +296,20 @@ const UI = {
         </div>
       </div>
       <h3>出巡小隊 ${S.party.length} / 4</h3><div class="pick">${HERO_IDS.filter(h => S.heroes[h]).map(h => `<button class="pk ${S.party.includes(h) ? 'on' : ''} ${TALL_FACE.has(h) ? 'tall' : ''}" data-act="pick" data-id="${h}"><span class="pk-pic ${faceCls(h)}">${img(h)}</span><span>${HEROES[h].name}</span></button>`).join('')}</div>
-      <div class="acts"><p>${far ? (isSide ? (arcStages(st.ch)[0] === n ? `主線通過第 ${SIDE_AFTER[st.ch - SIDE_CH]} 關後開放。` : '先通關這個番外主題的前一關即可挑戰。') : `通過第${cn(o)}關到第${cn(n - 1)}關之後才能進來。`.replace(o === n - 1 ? `第${cn(o)}關到` : '', '')) : (!endless && n >= SIDE_N && st.unlock && !S.heroes[st.unlock] && S.diff === 0 && !UI.hard) ? '需用普通以上難度打贏頭目，才會加入小隊' : !hasHeal ? '小隊裡沒有補師，建議帶青草婆、神父或瘟疫醫者。' : (endless ? '' : `過關、無人倒下、${par(n)} 秒內完成，各得一顆星。`)}</p><button class="btn alt" data-act="close">返回</button><button class="btn" data-act="go" ${S.party.length && !far ? '' : 'disabled'}>${far ? '還沒開放' : '出發'}</button></div></div>`;
+      <div class="acts"><p>${far ? (isSide ? (arcStages(st.ch)[0] === n ? `主線通過第 ${SIDE_AFTER[st.ch - SIDE_CH]} 關後開放。` : '先通關這個番外主題的前一關即可挑戰。') : `通過第${cn(o)}關到第${cn(n - 1)}關之後才能進來。`.replace(o === n - 1 ? `第${cn(o)}關到` : '', '')) : (!endless && st.unlock && !S.heroes[st.unlock] && !canRecruit(n, UI.hard)) ? '需用普通以上難度打贏頭目，才會加入小隊' : !hasHeal ? '小隊裡沒有補師，建議帶青草婆、神父或瘟疫醫者。' : (endless ? '' : `過關、無人倒下、${par(n)} 秒內完成，各得一顆星。`)}</p><button class="btn alt" data-act="close">返回</button><button class="btn" data-act="go" ${S.party.length && !far ? '' : 'disabled'}>${far ? '還沒開放' : '出發'}</button></div></div>`;
     if (same) { mfly = 0; mflyM = null; if ($('.pick')) $('.pick').scrollLeft = scPick; if ($('.gods')) $('.gods').scrollLeft = scGods; if ($('.foes')) $('.foes').scrollLeft = scFoes; }
   },
   team(id, tab) {
     const sameTb = screen === 'team' && (!id || id === curHero) && (!tab || tab === curTab);
     const infoTop = sameTb && $('.fig') ? $('.fig').scrollTop : 0;
     const tb0 = sameTb && $('.tb') ? $('.tb').scrollTop : 0;
-    if (id) curHero = id; if (tab) curTab = tab; const own = !!S.heroes[curHero], at = STAGES.findIndex(x => x.unlock === curHero) + 1; if (!own && curTab !== 'talent') curTab = 'skill'; const h = S.heroes[curHero] || { ...newHero(1), sk: [0, 0, 0, 0, 0], pts: 0, ap: 0 }, d = HEROES[curHero], s = own ? statsOf(curHero) : heroStats(curHero, h, []), top0 = $('.hl') ? $('.hl').scrollTop : 0, tn = availableTalents(h);
+    if (id) curHero = id; if (tab) curTab = tab; const own = !!S.heroes[curHero]; if (!own && curTab !== 'talent') curTab = 'skill'; const h = S.heroes[curHero] || { ...newHero(1), sk: [0, 0, 0, 0, 0], pts: 0, ap: 0 }, d = HEROES[curHero], s = own ? statsOf(curHero) : heroStats(curHero, h, []), top0 = $('.hl') ? $('.hl').scrollTop : 0, tn = availableTalents(h);
     const tabs = own ? [['skill', '技能', h.pts], ['talent', '天賦', tn], ['attr', '修行', h.ap], ['gear', '裝備', 0]] : [['skill', '技能', 0], ['talent', '天賦', 0]];
     const k = d.sk[curSk], rk = h.sk[curSk];
     const body = {
       skill: () => `<div class="skrow">${ORDER.map(i => `<button class="ski ${i === curSk ? 'on' : ''} ${h.sk[i] || !own ? '' : 'no'}" data-act="sk" data-i="${i}">${ico(skIcon(curHero, i))}<span>${!own || h.lv < d.sk[i].lv ? d.sk[i].lv + ' 級' : h.sk[i] + ' / ' + SKILL_MAX}</span></button>`).join('')}</div>
-        <div class="skd"><div class="top">${ico(skIcon(curHero, curSk), 'lg')}<div><h3>${k.name}</h3><p class="pips">${'<i class="on"></i>'.repeat(rk)}${'<i></i>'.repeat(SKILL_MAX - rk)}</p><small>${curSk === 3 || k.auto ? '被動' : `冷卻 ${k.cd} 秒`}</small></div>${own ? `<button class="btn sm" data-act="up" data-i="${curSk}" ${!canUpgrade(h, curSk) ? 'disabled' : ''}>${rk >= SKILL_MAX ? '已滿級' : rk ? '升級' : curSk === 3 ? '學習' : '等級解鎖'}${h.pts ? `<small>剩 ${h.pts} 點</small>` : ''}</button>` : ''}</div><p>${skillText(k, Math.max(1, rk))}</p>${own ? '' : `<p class="nx">練到滿級：${k.d(effectRank(SKILL_MAX)).replace(/^絕學：/, '')}</p>`}${skillPreview(d, h, curSk)}${(SK_ST[k.id] || []).map(q => `<p class="stg"><b style="background:${STATUS[q][1]}">${STATUS[q][0]}</b>${STATUS[q][2]}</p>`).join('')}${own ? `<div style="margin-top:10px;display:flex;align-items:center;gap:10px"><button class="btn ${UI.rq === 'sk' ? '' : 'alt'} sm" data-act="respec_sk">${UI.rq === 'sk' ? '再點確認重置技能' : '重置技能（免費）'}</button><span class="hint" style="padding:0">依目前等級重新分配技能點</span></div>` : ''}</div>`,
+        ${own ? `<p class="skill-points">技能點剩 <b>${h.pts}</b>　已用 ${sumRanks(h.sk)}／${pointsAtLevel(h.lv)} 點</p>` : ''}
+        <div class="skd"><div class="top">${ico(skIcon(curHero, curSk), 'lg')}<div><h3>${k.name}</h3><p class="pips">${'<i class="on"></i>'.repeat(rk)}${'<i></i>'.repeat(SKILL_MAX - rk)}</p><small>${curSk === 3 || k.auto ? '被動' : `冷卻 ${k.cd} 秒`}</small></div>${own ? `<button class="btn sm" data-act="up" data-i="${curSk}" ${!canUpgrade(h, curSk) ? 'disabled' : ''}>${rk >= SKILL_MAX ? '已滿級' : rk ? '升級' : h.lv >= k.lv ? '學習' : '等級未到'}</button>` : ''}</div><p>${skillText(k, Math.max(1, rk))}</p>${own ? '' : `<p class="nx">練到滿級：${k.d(effectRank(SKILL_MAX)).replace(/^絕學：/, '')}</p>`}${skillPreview(d, h, curSk)}${(SK_ST[k.id] || []).map(q => `<p class="stg"><b style="background:${STATUS[q][1]}">${STATUS[q][0]}</b>${STATUS[q][2]}</p>`).join('')}${own ? `<div style="margin-top:10px;display:flex;align-items:center;gap:10px"><button class="btn ${UI.rq === 'sk' ? '' : 'alt'} sm" data-act="respec_sk">${UI.rq === 'sk' ? '再點確認重置技能' : '重置技能（免費）'}</button><span class="hint" style="padding:0">依目前等級重新分配技能點</span></div>` : ''}</div>`,
       talent: () => `<p class="hint">剩 <b>${own ? h.tp : 0}</b> 點。每層兩邊都可加點，合計最多 ${TALENT_MAX} 點。額外召喚等不可分割的效果依投入點數提高發動機率。</p>` + TALENTS[curHero].map((tier, i) => {
         const ranks = h.talRanks[i], blocked = !own || !canInvestTalent(h, i);
         return `<div class="tl"><b>${TAL_LV[i]}級<br><small>${sumRanks(ranks)}/${TALENT_MAX}</small></b>${tier.map((option, j) => {
@@ -304,8 +319,8 @@ const UI = {
       attr: () => `<div class="atr">${ATTR.map((t, i) => `<button data-act="attr" data-i="${i}" ${h.ap && h.at[i] < ATTR_MAX ? '' : 'disabled'}>${ico(['a_hp', 'a_atk', 'a_spd'][i], 'lg')}<b>${t[0]} ${h.at[i]} / ${ATTR_MAX}</b><span>${t[1].replace('、', '<br>')}</span></button>`).join('')}</div><p class="hint">點圖加 1 點，剩 <b>${h.ap}</b> 點。</p><div style="display:flex;align-items:center;gap:10px"><button class="btn ${UI.rq === 'at' ? '' : 'alt'} sm" data-act="respec_at">${UI.rq === 'at' ? '再點確認重置修行' : '重置修行（免費）'}</button><span class="hint" style="padding:0">依目前等級重新分配修行點</span></div>`,
       gear: () => { const st = own && heroSet(h, S.items); return `<div class="glist">${['w', 'a'].map(k => { const it = S.items.find(i => i.id === h.eq[k]); return it ? gearHtml(it, 'slot-' + k, '更換') : `<button class="gear" data-act="slot-${k}"><span class="ic em"></span><span><b>${k === 'w' ? '法器' : '護身'}</b>還沒裝備，點這裡選。</span></button>`; }).join('')}</div>${st ? `<p class="trt" style="margin-top:10px"><b>套裝・${st.name}</b>${st.d}</p>` : '<p class="hint" style="margin-top:10px">特定法器＋護身會觸發共鳴套裝效果。</p>'}`; },
     }[curTab]();
-    show('team', `<div class="page">${head('夜巡小隊', 'map', '<button class="btn sm alt synergy" data-act="synergy">組隊加成</button>')}<div class="body team"><div class="hl scroll">${HERO_IDS.map(k => S.heroes[k] ? `<button class="hi ${k === curHero ? 'on' : ''}" data-act="hero" data-id="${k}"><span class="hi-pic ${faceCls(k)}">${img(k)}</span><span>${HEROES[k].name}<small>${S.heroes[k].lv} 級</small></span>${todo(S.heroes[k]) ? `<span class="dotn">${todo(S.heroes[k])}</span>` : ''}</button>` : (() => { const idx = STAGES.findIndex(x => x.unlock === k); return `<button class="hi lock ${k === curHero ? 'on' : ''}" data-act="hero" data-id="${k}"><span class="hi-pic ${faceCls(k)}">${img(k)}</span><span>${HEROES[k].name}<small>${idx >= SIDE_N ? '番外篇解鎖' : `通過第 ${idx + 1} 關`}</small></span></button>`; })()).join('')}</div>
-      <div class="fig scroll"><div class="stagex">${fig(curHero, 0, 222)}</div><h2>${d.name}<small>${own ? h.lv + ' 級' : '還沒加入'}</small></h2><p class="se">${d.title}・${d.role}</p>${own ? `<div class="xp"><i style="width:${h.lv >= MAX_LV ? 100 : h.xp / xpNeed(h.lv) * 100}%"></i></div>` : `<p class="jn">${at > SIDE_N ? `番外・${CHAPTERS[STAGES[at - 1].ch].name} 普通難度頭目解鎖` : `通過第 ${at} 關就會加入`}</p>`}<button class="btn sm alt see" data-act="joinsee">登場動畫</button><p class="ds">${d.desc}</p><p class="trt"><b>特性・${TRAIT[curHero][0]}</b>${TRAIT[curHero][1]}</p>${CAPTAIN[curHero] ? `<p class="trt" style="border-color:rgba(255,210,74,.55)"><b style="color:#ffd24a">隊長加成・${CAPTAIN[curHero][0]}（${h.lv} 級）</b>${CAPTAIN[curHero][1](h.lv)}${own ? (capId() === curHero ? ' <small style="color:#ffd24a">【目前隊長】</small>' : ` <button class="btn sm" style="min-height:30px;font-size:14px;padding:1px 10px 2px;margin-left:6px" data-act="setlead" data-id="${curHero}">設為隊長</button>`) : ''}</p>` : ''}</div>
+    show('team', `<div class="page">${head('夜巡小隊', 'map', '<button class="btn sm alt synergy" data-act="synergy">組隊加成</button>')}<div class="body team"><div class="hl scroll">${HERO_IDS.map(k => S.heroes[k] ? `<button class="hi ${k === curHero ? 'on' : ''}" data-act="hero" data-id="${k}"><span class="hi-pic ${faceCls(k)}">${img(k)}</span><span>${HEROES[k].name}<small>${S.heroes[k].lv} 級</small></span>${pointBadge(S.heroes[k])}</button>` : (() => { const idx = RECRUIT_STAGES[k]; return `<button class="hi lock ${k === curHero ? 'on' : ''}" data-act="hero" data-id="${k}"><span class="hi-pic ${faceCls(k)}">${img(k)}</span><span>${HEROES[k].name}<small>${idx >= SIDE_N ? '番外魔王' : `第 ${idx + 1} 關魔王`}</small></span></button>`; })()).join('')}</div>
+      <div class="fig scroll"><div class="stagex">${fig(curHero, 0, 222)}</div><h2>${d.name}<small>${own ? h.lv + ' 級' : '還沒加入'}</small></h2><p class="se">${d.title}・${d.role}</p>${own ? `<div class="xp"><i style="width:${h.lv >= MAX_LV ? 100 : h.xp / xpNeed(h.lv) * 100}%"></i></div>` : `<p class="jn">${recruitHint(curHero)}</p>`}<button class="btn sm alt see" data-act="joinsee">登場動畫</button><p class="ds">${d.desc}</p><p class="trt"><b>特性・${TRAIT[curHero][0]}</b>${TRAIT[curHero][1]}</p>${CAPTAIN[curHero] ? `<p class="trt" style="border-color:rgba(255,210,74,.55)"><b style="color:#ffd24a">隊長加成・${CAPTAIN[curHero][0]}（${h.lv} 級）</b>${CAPTAIN[curHero][1](h.lv)}${own ? (capId() === curHero ? ' <small style="color:#ffd24a">【目前隊長】</small>' : ` <button class="btn sm" style="min-height:30px;font-size:14px;padding:1px 10px 2px;margin-left:6px" data-act="setlead" data-id="${curHero}">設為隊長</button>`) : ''}</p>` : ''}</div>
       <div class="fu det"><div class="stt">${[['血量', s.hp], ['攻擊', Math.round(s.atk)], ['減傷', Math.round(s.arm * 100) + '%'], ['爆擊', Math.round(s.crit * 100) + '%'], ['攻速', '+' + Math.round(s.haste * 100) + '%']].map(x => `<div>${x[0]}<b>${x[1]}</b></div>`).join('')}</div>
       <div class="tabs">${tabs.map(t => `<button class="${t[0] === curTab ? 'on' : ''}" data-act="tab" data-id="${t[0]}">${t[1]}${t[2] ? `<i>${t[2]}</i>` : ''}</button>`).join('')}</div><div class="scroll tb">${body}</div></div></div></div>`); $('.hl').scrollTop = top0; $('.fig').scrollTop = infoTop; if ($('.tb')) $('.tb').scrollTop = tb0;
   },
@@ -350,18 +365,18 @@ const UI = {
     if (id) UI.lpId = id;
     if (!UI.lpId || !HEROES[UI.lpId]) UI.lpId = capId();
     const cur = UI.lpId, own = !!S.heroes[cur], h = S.heroes[cur] || newHero(1), d = HEROES[cur], c = CAPTAIN[cur], t = TRAIT[cur];
-    const at = STAGES.findIndex(x => x.unlock === cur), isCur = capId() === cur;
+    const isCur = capId() === cur;
     const top0 = $('.hl') ? $('.hl').scrollTop : 0;
     show('leadpick', `<div class="page"><div class="bar0"><button class="btn sm alt" data-act="title">回大廳</button><h2>選擇隊長</h2><span class="coin"><img src="ui/coin.webp" alt="">${S.gold}</span><button class="btn sm" data-act="team">完整育成</button></div>
       <div class="body lead-page">
-        <div class="hl scroll">${HERO_IDS.map(k => S.heroes[k] ? `<button class="hi ${k === cur ? 'on' : ''}" data-act="lpsel" data-id="${k}"><span class="hi-pic ${faceCls(k)}">${img(k)}</span><span>${HEROES[k].name}<small>${S.heroes[k].lv} 級${capId() === k ? '・隊長' : ''}</small></span></button>` : (() => { const idx = STAGES.findIndex(x => x.unlock === k); return `<button class="hi lock ${k === cur ? 'on' : ''}" data-act="lpsel" data-id="${k}"><span class="hi-pic ${faceCls(k)}">${img(k)}</span><span>${HEROES[k].name}<small>${idx >= SIDE_N ? '番外解鎖' : `第 ${idx + 1} 關`}</small></span></button>`; })()).join('')}</div>
+        <div class="hl scroll">${HERO_IDS.map(k => S.heroes[k] ? `<button class="hi ${k === cur ? 'on' : ''}" data-act="lpsel" data-id="${k}"><span class="hi-pic ${faceCls(k)}">${img(k)}</span><span>${HEROES[k].name}<small>${S.heroes[k].lv} 級${capId() === k ? '・隊長' : ''}</small></span></button>` : (() => { const idx = RECRUIT_STAGES[k]; return `<button class="hi lock ${k === cur ? 'on' : ''}" data-act="lpsel" data-id="${k}"><span class="hi-pic ${faceCls(k)}">${img(k)}</span><span>${HEROES[k].name}<small>${idx >= SIDE_N ? '番外魔王' : `第 ${idx + 1} 關魔王`}</small></span></button>`; })()).join('')}</div>
         <div class="lead-stage"><button class="btn sm alt lvoice" data-act="lpvo" data-id="${cur}">🔊 聽語音</button><div class="stagex">${fig(cur, 0, 270)}</div></div>
         <div class="fu lead-card">
           <h2>${d.name}<small>${d.title}・${d.role}${own ? `（${h.lv} 級）` : '（未加入）'}</small></h2>
           ${c ? `<div class="lead-box"><b>隊長加成・${c[0]}</b><p>${c[1](h.lv)}</p><small>等級越高加成越強｜30 級參考：${c[1](30)}</small></div>` : ''}
           <p class="trt"><b>角色特性・${t[0]}</b>${t[1]}</p>
           <p style="font-size:17px;color:#5c3a28">${d.desc}</p>
-          <div class="acts" style="margin-top:auto">${own ? (isCur ? '<button class="btn alt" disabled>目前已是隊長</button>' : `<button class="btn" data-act="setlead2" data-id="${cur}">設為隊長</button>`) : `<p style="color:#8f2119;font-weight:700">${at >= SIDE_N ? `通關番外「${CHAPTERS[STAGES[at].ch].name}」普通難度頭目後加入` : `通關第 ${at + 1} 關後加入`}</p>`}<button class="btn alt" data-act="title">返回大廳</button></div>
+          <div class="acts" style="margin-top:auto">${own ? (isCur ? '<button class="btn alt" disabled>目前已是隊長</button>' : `<button class="btn" data-act="setlead2" data-id="${cur}">設為隊長</button>`) : `<p style="color:#8f2119;font-weight:700">${recruitHint(cur)}</p>`}<button class="btn alt" data-act="title">返回大廳</button></div>
         </div>
       </div></div>`);
     if ($('.hl')) $('.hl').scrollTop = top0;
@@ -519,7 +534,16 @@ function onBattle(n, d) {
   if (n === 'wave') waveVoice(d.w, d.boss); if (n === 'kill' && !d.boss) Snd.foe(d.kind, .3, 1.12, .35);
   if (n === 'order' && tut && tut.on && ((tut.i === 0 && d.t && d.t.side === 'foe') || (tut.i === 1 && d.t && d.t.side === 'hero'))) tutNext();
   if (n === 'cast' && tut && tut.on && tut.i === 2 && d.i === 0) tutNext();
-  if (n === 'end') { const c = UI.cur; if (d && !c.endless && AFTER[c.n] && !S.said['a' + c.n]) talk(AFTER[c.n], () => { S.said['a' + c.n] = 1; const k = 'mem_' + STAGES[c.n].waves.at(-1)?.[0]?.[0]; if (c.n % 3 === 2 && STORY[k] && !S.said[k]) (UI.queue = UI.queue || []).push(k); finish(d); }); else finish(d); }
+  if (n === 'end') {
+    const c = UI.cur;
+    if (!d || c.endless || !AFTER[c.n] || S.said['a' + c.n]) return finish(d);
+    talk(AFTER[c.n], () => {
+      S.said['a' + c.n] = 1;
+      const k = 'mem_' + STAGES[c.n].waves.at(-1)?.[0]?.[0];
+      if (c.n % 3 === 2 && STORY[k] && !S.said[k]) (UI.queue = UI.queue || []).push(k);
+      finish(d);
+    });
+  }
 }
 function finish(win) {
   const { n, endless } = UI.cur, secs = Math.round(B.time), wv = B.wave; let xp, gold, drop = null, stars = 0, news = []; const progress = opened(); if (tut) endTut();
@@ -578,7 +602,15 @@ function finish(win) {
     }
   }
   else { xp = stageXp(sn) * .2; gold = stageGold(n) * .2; }
-  { const k = !endless && win && STAGES[n] && STAGES[n].unlock; if (k && !S.heroes[k]) { if (n >= SIDE_N && !B.hard && S.diff === 0) news.push(`用普通以上難度打贏頭目，才能讓${HEROES[k].name}加入`); else { UI.joined = k; S.heroes[k] = newHero(5); news.push(`${HEROES[k].name}加入夜巡小隊`); } } }
+  const recruit = !endless && win && STAGES[n].unlock;
+  let joined;
+  if (recruit && !S.heroes[recruit]) {
+    if (canRecruit(n, B.hard)) {
+      joined = recruit;
+      S.heroes[joined] = newHero(5);
+      news.push(`${HEROES[joined].name}加入夜巡小隊`);
+    } else news.push(`用普通以上難度打贏魔王，才能讓${HEROES[recruit].name}加入`);
+  }
   Merit.done(win, endless, wv, B.falls); if (win && UI.bountyRun && !Merit.day().bd) { Merit.day().bd = 1; const bi = mkItem(Object.keys(GEAR)[Math.random() * 8 | 0], tierNow(), .35); bi.r = Math.max(1, bi.r); S.items.push(bi); S.gold += 300; news.push(`懸賞獎勵：+300 香火錢、${RAR[bi.r].name}「${GEAR[bi.b].name}」`); UI.bountyRun = 0; } if (Merit.any() && (Merit.jobs().some(j => j.ok && !j.got) || ACH.some(a => !S.ach[a[0]] && a[3]() >= a[4]))) news.push('功德有獎勵可以領'); if (endless && B.got) news.push('這次的籤：' + B.got.join('、'));
   xp = Math.round(xp * B.lvl.pay); gold = Math.round(gold * B.lvl.pay * (B.bonus || 1)) + (B.bonusGold || 0); S.gold += gold; if (B.bonusGold) news.push(`咬錢蟾蜍香火錢 +${B.bonusGold}`); if (B.toadDrop) { const td = mkItem(Object.keys(GEAR)[Math.random() * 8 | 0], tierNow(), .25); td.r = Math.max(1, td.r); S.items.push(td); news.push(`咬錢蟾蜍送出${RAR[td.r].name}「${GEAR[td.b].name}」`); } if (drop) S.items.push(drop); restock();
   const ups = {}, deployed = B.heroes.map(u => u.kind);
@@ -592,7 +624,6 @@ function finish(win) {
     while (h.lv < MAX_LV && h.xp >= xpNeed(h.lv)) { h.xp -= xpNeed(h.lv); h.lv++; }
     if (h.lv === MAX_LV) h.xp = 0;
     if (h.lv > old) {
-      h.sk = startingSkills(h.lv).map((rank, i) => Math.max(rank, h.sk[i]));
       const gained = h.lv - old;
       h.pts = unspentSkillPoints(h);
       h.tp += gained;
@@ -603,11 +634,14 @@ function finish(win) {
   const newProgress = opened();
   for (const id of Object.keys(GODS)) if (!godOpen(id, progress) && godOpen(id, newProgress)) news.push(`新請神・${GODS[id].name}`);
   const next = win ? nextStage(n) : -1;
-  save(); if (UI.joined) { Join.play(UI.joined); UI.joined = null; }
-  pop.hidden = false; pop.innerHTML = `<div class="fu"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-size:46px">${endless ? `守住 ${wv} 波` : win ? '妖怪退散' : '小隊撤退'}</h2>${win ? `<div class="bigs">${starStr(stars)}</div>` : ''}</div><p>${endless || win ? `用時 ${secs} 秒，` : '回去升級技能、換個法器再來。'}經驗 +${xp}，香火錢 +${gold}</p>
+  save();
+  const result = `<div class="fu"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-size:46px">${endless ? `守住 ${wv} 波` : win ? '妖怪退散' : '小隊撤退'}</h2>${win ? `<div class="bigs">${starStr(stars)}</div>` : ''}</div><p>${endless || win ? `用時 ${secs} 秒，` : '回去升級技能、換個法器再來。'}經驗 +${xp}，香火錢 +${gold}</p>
     <div class="res">${deployed.map(id => { const h = S.heroes[id]; return `<div class="${TALL_FACE.has(id) ? 'tall' : ''}"><span class="res-pic ${faceCls(id)}">${img(id)}</span><br>${HEROES[id].name} <span class="${ups[id] ? 'up' : ''}">${h.lv} 級${ups[id] ? '↑' : ''}</span><div class="xp"><i style="width:${h.lv >= MAX_LV ? 100 : h.xp / xpNeed(h.lv) * 100}%"></i></div></div>`; }).join('')}</div>
     ${drop ? `<div class="eqs">${gearHtml(drop, 'none', '獲得')}</div>` : ''}${news.map(x => `<p class="se" style="color:var(--red2);font-size:24px;margin:6px 0">${x}</p>`).join('')}
     <div class="acts" style="margin-top:12px">${endless && !Merit.zy() ? '' : `<button class="btn alt" data-act="retry">${endless ? `再守一次（剩 ${Merit.zy()}）` : win ? '再打一次' : '再試一次'}</button>`}<button class="btn ${Object.keys(ups).length ? '' : 'alt'}" data-act="team">升級</button>${next >= 0 && sideOpen(next) ? `<button class="btn" data-act="nextstage">下一關</button>` : ''}${endless ? '<button class="btn" data-act="title">回封面</button>' : !win ? '<button class="btn" data-act="leavebattle">回關卡</button>' : n >= SIDE_N ? `<button class="btn" data-act="sidearc" data-ci="${STAGES[n].ch}">回番外路線</button>` : `<button class="btn" data-act="map" data-ci="${STAGES[n].ch}">回地圖</button>`}</div></div>`;
+  const showResult = () => { pop.innerHTML = result; pop.hidden = false; };
+  if (joined) talk([RECRUIT_LINES[joined]], () => Join.play(joined, showResult, true));
+  else showResult();
 }
 
 /* ---------- 劇情對話 ---------- */
@@ -616,8 +650,8 @@ function talk(lines, done) { Vo.preload([...new Set(lines.map(l => l[0]))]); tal
 function nextTalk() {
   const q = talkQ, t = $('#talk'); if (!q) return; if (q.typing) { q.typing = 0; t.querySelector('.say p').textContent = q.lines[q.i][1]; return; } if (++q.i >= q.lines.length) { Vo.stop(); talkQ = null; t.hidden = true; q.done(); return; }
   const [who, txt, fr = 0] = q.lines[q.i], foe = FOES[who], nar = who === 'n', side = foe ? 'R' : q.L === who ? 'L' : q.R === who ? 'R' : !q.L ? 'L' : q.last === 'L' && !(q.R && FOES[q.R]) ? 'R' : 'L';
-  if (!nar) { q[side] = who; q.last = side; const f = t.querySelector(side === 'L' ? '.face.l' : '.face.r'); f.innerHTML = fig(who, fr, 430); f.classList.toggle('jump', fr === 3); }
-  t.querySelector('.face.l').classList.toggle('dim', nar || q.last !== 'L'); t.querySelector('.face.r').classList.toggle('dim', nar || q.last !== 'R'); const s = t.querySelector('.say'); s.className = 'fu say ' + (nar ? 'nar' : side === 'L' ? 'sl' : 'sr'); s.querySelector('b').textContent = nar ? '' : (HEROES[who] || foe).name; const p = s.querySelector('p'); p.textContent = ''; q.typing = 1; let n = 0; const my = q.i; Snd.sfx(fr === 3 ? 'cut' : 'tap'); Vo.play(who, txt);
+  if (!nar) { q[side] = who; q.last = side; const f = t.querySelector(side === 'L' ? '.face.l' : '.face.r'); f.innerHTML = GODS[who] ? `<img class="god-face" src="ui/g_${who}.webp" alt="">` : fig(who, fr, 430); f.classList.toggle('jump', fr === 3); }
+  t.querySelector('.face.l').classList.toggle('dim', nar || q.last !== 'L'); t.querySelector('.face.r').classList.toggle('dim', nar || q.last !== 'R'); const s = t.querySelector('.say'); s.className = 'fu say ' + (nar ? 'nar' : side === 'L' ? 'sl' : 'sr'); s.querySelector('b').textContent = nar ? '' : (HEROES[who] || foe || GODS[who]).name; const p = s.querySelector('p'); p.textContent = ''; q.typing = 1; let n = 0; const my = q.i; Snd.sfx(fr === 3 ? 'cut' : 'tap'); Vo.play(who, txt);
   (function type() { if (talkQ !== q || q.i !== my || !q.typing) return; p.textContent = txt.slice(0, n += 1); if (n >= txt.length) q.typing = 0; else setTimeout(type, 26); })();
 }
 
@@ -672,8 +706,8 @@ const ACT = {
   respec_sk: () => {
     if (UI.rq !== 'sk') { UI.rq = 'sk'; UI.team(); return toast('再點一次確定重置技能點數'); }
     UI.rq = 0; const h = S.heroes[curHero];
-    h.sk = startingSkills(h.lv); h.pts = skillPointsAtLevel(h.lv);
-    save(); Snd.sfx('gong'); toast('技能點數已全部歸還'); UI.team();
+    h.sk = startingSkills(); h.pts = unspentSkillPoints(h);
+    save(); Snd.sfx('gong'); toast('技能點數已重置，第一招保留 1 階'); UI.team();
   },
   respec_tal: () => {
     if (UI.rq !== 'tal') { UI.rq = 'tal'; UI.team(); return toast('再點一次確定重置天賦'); }
