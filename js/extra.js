@@ -105,8 +105,8 @@ Object.assign(TALES, {
 /* 番外・城隍考場（第 16 章，第 46～48 關，不更動第 15 章「散場」結局） */
 CHAPTERS.push({ name: '番外・城隍考場', sub: '通過考驗，就能借來更多力量', bg: 'house' });
 STAGES.push(
-  { ch: 15, name: '夜鼓開道', icon: 'baozhu', waves: [[['moxin', 5], ['deng', 3]], [['zhiren', 4], ['baozhu', 2]], [['baozhu', 1, 1], ['hushi', 2], ['caoren', 3]]], unlock: 'suona' },
-  { ch: 15, name: '雙將考驗', icon: 'kaijia', waves: [[['kaijia', 2], ['shanke', 3]], [['youma', 3], ['jin', 3]], [['kaijia', 1, 1], ['xueren', 1, 1], ['honggirl', 4]]], unlock: 'guan' },
+  { ch: 15, name: '夜鼓開道', icon: 'baozhu', waves: [[['moxin', 5], ['deng', 3]], [['zhiren', 4], ['baozhu', 2]], [['baozhu', 1, 1], ['hushi', 2], ['caoren', 3]]] },
+  { ch: 15, name: '雙將考驗', icon: 'kaijia', waves: [[['kaijia', 2], ['shanke', 3]], [['youma', 3], ['jin', 3]], [['kaijia', 1, 1], ['xueren', 1, 1], ['honggirl', 4]]] },
   { ch: 15, name: '城隍夜審', icon: 'zhongbiao', waves: [[['fatiao', 2], ['denglong', 3]], [['shuangniang', 1]], [['diniu', 1], ['zhongbiao', 1]]] },
 );
 SCRIPT.push(
@@ -115,8 +115,8 @@ SCRIPT.push(
   [['n', '廟埕中央擺著一張黑漆公案。前面的影子，正是這一路上遇到的強敵。'], ['dao', '一次考兩關……這場不好打。'], ['po', '別慌，香爐點著，我們一步一步來。'], ['chenghuang', '善惡到頭終有報。準備好了，就開始吧。']],
 );
 AFTER.push(
-  [['suona', '好久沒跟這麼熱鬧的隊伍一起走了！'], ['fa', '以後你負責吹快，我負責招兵！'], ['n', '嗩吶師加入了夜巡小隊。']],
-  [['guan', '不錯，步子很穩。'], ['jiang', '前排交給我們兩個，後面就安心輸出吧。'], ['n', '官將首加入了夜巡小隊。']],
+  [['suona', '好久沒跟這麼熱鬧的隊伍一起走了！'], ['fa', '以後你負責吹快，我負責招兵！']],
+  [['guan', '不錯，步子很穩。'], ['jiang', '前排交給我們兩個，後面就安心輸出吧。']],
   [['chenghuang', '心正，則萬邪不侵。往後的夜路，你們自己保重。'], ['guan', '謝城隍爺！'], ['suona', '走囉，天快亮了，吃豆漿油條去！']],
 );
 if (typeof JOIN !== 'undefined') {

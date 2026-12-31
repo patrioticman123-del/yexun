@@ -18,14 +18,21 @@ const JOIN = {
   plague: { bg: 'castle', amb: '#4eb87a', from: 1, walk: '長廊裡飄來一陣奇特的藥草與薄荷味。', cry: '這帖藥，很苦喔。', act: [[.15, 0, 0], [1.0, 1, 0], [1.9, 2]] },
   tinker: { bg: 'clock', amb: '#d99e3a', from: -1, walk: '喀嗒一聲，懷錶的指針忽然走得飛快。', cry: '發條上緊，開工！', act: [[.15, 0], [1.0, 1, 0], [1.9, 2]] },
 };
+const joinBackground = id => {
+  const st = STAGES[RECRUIT_STAGES[id]];
+  return st ? CHAPTERS[st.ch].bg : JOIN[id].bg;
+};
 const Join = {
   on: null, el: null,
   T: [0, 3.1, 5.1, 8.7], // 走來、特寫、出招、亮相的起點
-  play(id, done) {
-    const d = JOIN[id]; if (!d) return done && done(); if (Art.miss(Art.join(id)).length && !Art.pass) return Art.gate(Art.join(id), () => { Art.pass = 1; this.play(id, done); Art.pass = 0; }); if (!this.el) { this.el = document.createElement('div'); this.el.id = 'join'; stage.appendChild(this.el); }
+  play(id, done, recruited = false) {
+    if (!JOIN[id]) return done && done();
+    if (Art.miss(Art.join(id)).length && !Art.pass) return Art.gate(Art.join(id), () => { Art.pass = 1; this.play(id, done, recruited); Art.pass = 0; });
+    if (!this.el) { this.el = document.createElement('div'); this.el.id = 'join'; stage.appendChild(this.el); }
+    const d = { ...JOIN[id], bg: joinBackground(id) };
     Vo.preload(['n', id]); const lv = 9, h = { ...newHero(lv), sk: [3, 3, 3, 3, 3] }, b = new Battle({ party: [{ id, h, stats: heroStats(id, h, []) }], waves: [[], []], bg: d.bg, n: 1, W, onEvent() {} }); b.noCut = true; b.text = b.name = b.drawBar = () => {}; b.wave = 0; b.waveWait = 1e9; b.sel = -1;
     const u = b.heroes[0]; u.x = W * .42; u.y = 380; u.hp = u.max = 9e5; u.spd = 0; u.next = 1e9; ['moxin', 'shui', 'she', 'moxin', 'shui'].forEach((k, i) => { const f = b.spawn(k, 0); f.x = W * .42 + 150 + (i % 3) * 62; f.y = 318 + i * 30; f.hp = f.max = u.atk * 5; f.next = f.trick = 1e9; f.spd = 0; f.inn = 1; });
-    this.on = { id, d, b, u, t: 0, ph: -1, done, fired: 0, cx: W * .42 }; stage.classList.add('joining'); this.el.hidden = false; this.el.innerHTML = '<button class="full" data-act="joinnext" aria-label="下一段"></button><p></p><button class="skip" data-act="joinskip">跳過</button>'; Snd.music('story');
+    this.on = { id, d, b, u, t: 0, ph: -1, done, recruited, fired: 0, cx: W * .42 }; stage.classList.add('joining'); this.el.hidden = false; this.el.innerHTML = '<button class="full" data-act="joinnext" aria-label="下一段"></button><p></p><button class="skip" data-act="joinskip">跳過</button>'; Snd.music('story');
   },
   skip() { const j = this.on; if (!j) return; if (j.t < this.T[3]) j.t = this.T[3]; else this.end(); },
   next() { const j = this.on; if (!j) return; const n = this.T.find(x => x > j.t + .05); if (n) j.t = n; else if (j.t > this.T[3] + 1) this.end(); },
@@ -34,7 +41,7 @@ const Join = {
   phase(j, p) { // 進入新段落
     j.ph = p; const h = HEROES[j.id]; if (p === 0) { this.text(j.d.walk); Snd.sfx('bell'); Vo.play('n', j.d.walk); } if (p === 1) { this.text('「' + j.d.cry + '」', 'cry'); Snd.sfx('cut'); Snd.sfx('gong'); buzz(30); Vo.play(j.id, j.d.cry); } if (p === 2) { this.text(''); Snd.sfx('slam'); }
     if (p === 3) {
-      Snd.sfx('gong'); Snd.sfx('thunder'); Snd.music('win'); buzz([40, 40, 80]); this.el.innerHTML = `<button class="full" data-act="joinnext" aria-label="繼續"></button><div class="jin"><small>${h.title}・${h.role}</small><h2>${h.name}</h2><p>${h.desc}</p><p><b>特性・${TRAIT[j.id][0]}</b>${TRAIT[j.id][1]}</p><div class="js">${[0, 1, 2, 4].map(i => `<span>${ico(h.sk[i].id)}${h.sk[i].name}</span>`).join('')}</div></div><button class="btn go" data-act="joinend">${S.said['join_' + j.id] ? '返回' : '一起夜巡'}</button>`;
+      Snd.sfx('gong'); Snd.sfx('thunder'); Snd.music('win'); buzz([40, 40, 80]); this.el.innerHTML = `<button class="full" data-act="joinnext" aria-label="繼續"></button><div class="jin"><small>${h.title}・${h.role}</small><h2>${h.name}</h2><p>${h.desc}</p><p><b>特性・${TRAIT[j.id][0]}</b>${TRAIT[j.id][1]}</p><div class="js">${[0, 1, 2, 4].map(i => `<span>${ico(h.sk[i].id)}${h.sk[i].name}</span>`).join('')}</div></div><button class="btn go" data-act="joinend">${j.recruited ? '一起夜巡' : '返回'}</button>`;
     }
   },
   draw(dt) {
